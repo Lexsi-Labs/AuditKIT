@@ -53,6 +53,53 @@ class Scenario(ABC):
         ...
 
 
+def _sample_row(s: Sample, i: int) -> tuple:
+    """Canonical tuple of a sample's fingerprint-relevant fields."""
+    # An id equal to its own positional index is treated as auto-assigned
+    # (identical to the str(index) the Runner writes into an unset id) and
+    # excluded, so an id-less re-run of the same reused objects keeps its
+    # fingerprint. Any other id is a real user id and enters the hash via
+    # `extra`, so old id-less datasets keep their exact name.
+    # ponytail: positional check -- a shuffled split writes non-positional ids,
+    # so re-running the SAME reused objects under a random split misses the
+    # cache once (a safe MISS, never a wrong HIT); acceptable unless that reuse
+    # matters.
+    user_id = s.id if (s.id is not None and s.id != str(i)) else None
+    base = (s.input, s.target, s.choices, s.retrieval_context, s.actual_output)
+    # task / kind label every cached prediction (Prediction.task = task or kind),
+    # so they are identity too: hashed only when set to a non-default value,
+    # which keeps plain datasets' names unchanged.
+    kind = getattr(s.kind, "value", s.kind)
+    extra = {k: v for k, v in (
+        ("id", user_id),
+        ("task", s.task or None),
+        ("kind", kind if kind != "generative" else None),
+        # a JSON-string reference hashes like its decoded form (#44)
+        ("tools", s.tools), ("expected_tool_calls", decode_reference(s.expected_tool_calls)),
+        ("reference_contexts", s.reference_contexts),
+        ("actual_trace", s.actual_trace), ("metadata", s.metadata or None),
+        ("images", s.images or None),
+    ) if v is not None}
+    return base + (extra,) if extra else base
+
+
+def _samples_digest(samples: list[Sample]) -> str:
+    """Stable SHA-256 hex digest over the fingerprint-relevant sample fields."""
+    rows = [_sample_row(s, i) for i, s in enumerate(samples)]
+    try:
+        # JSON-native rows (the common case) never call _stable and have no
+        # dicts for sort_keys to touch, so old datasets keep their exact
+        # fingerprint. _stable makes sets/opaque objects process-stable.
+        blob = json.dumps(rows, default=_stable, sort_keys=True)
+    except (TypeError, ValueError):
+        # Free-form metadata with mixed/non-str dict keys or a cycle:
+        # sort_keys/json can't encode it. repr can't raise and is address-free
+        # for primitives, so a cache MISS at worst, never a wrong HIT (GUIDE.md
+        # documents metadata as "dict -- anything").
+        blob = repr(rows)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
 class ListScenario(Scenario):
     """A scenario backed by an in-memory list of samples."""
 
@@ -61,13 +108,13 @@ class ListScenario(Scenario):
         samples = list(samples)
         if name is None:
             # A USER-supplied Sample.id enters the hash; an auto-assigned one
-            # does not (see _row). Two datasets that differ only in a caller's
-            # id ("q1" vs "q2") must hash apart, or the second evaluate() is
-            # served the first run's cached predictions under the wrong
-            # sample_ids. But the Runner writes str(index) into an UNSET id in
-            # place the first time it scores a sample, so an id-less re-run of
-            # the SAME objects must still hit the cache -- hence the positional
-            # exclusion below, not a blanket "drop id".
+            # does not (see _sample_row). Two datasets that differ only in a
+            # caller's id ("q1" vs "q2") must hash apart, or the second
+            # evaluate() is served the first run's cached predictions under the
+            # wrong sample_ids. But the Runner writes str(index) into an UNSET
+            # id in place the first time it scores a sample, so an id-less
+            # re-run of the SAME objects must still hit the cache -- hence the
+            # positional exclusion in _sample_row, not a blanket "drop id".
             # Covers every field a built-in Adapter actually reads (input,
             # target for all; choices for MCQAdapter; retrieval_context for
             # RAGAdapter) -- input/target alone let two samples that differ
@@ -90,49 +137,7 @@ class ListScenario(Scenario):
             # two datasets differing only in, e.g., expected tool calls or
             # metadata (which feeds judge templates and agent messages) never
             # share a cache entry.
-            def _row(s: Sample, i: int) -> tuple:
-                # An id equal to its own positional index is treated as
-                # auto-assigned (identical to the str(index) the Runner writes
-                # into an unset id) and excluded, so an id-less re-run of the
-                # same reused objects keeps its fingerprint. Any other id is a
-                # real user id and enters the hash via `extra`, so old
-                # id-less datasets keep their exact name.
-                # ponytail: positional check -- a shuffled split writes
-                # non-positional ids, so re-running the SAME reused objects
-                # under a random split misses the cache once (a safe MISS,
-                # never a wrong HIT); acceptable unless that reuse matters.
-                user_id = s.id if (s.id is not None and s.id != str(i)) else None
-                base = (s.input, s.target, s.choices, s.retrieval_context, s.actual_output)
-                # task / kind label every cached prediction (Prediction.task =
-                # task or kind), so they are identity too: hashed only when set to
-                # a non-default value, which keeps plain datasets' names unchanged.
-                kind = getattr(s.kind, "value", s.kind)
-                extra = {k: v for k, v in (
-                    ("id", user_id),
-                    ("task", s.task or None),
-                    ("kind", kind if kind != "generative" else None),
-                    # a JSON-string reference hashes like its decoded form (#44)
-                    ("tools", s.tools), ("expected_tool_calls", decode_reference(s.expected_tool_calls)),
-                    ("reference_contexts", s.reference_contexts),
-                    ("actual_trace", s.actual_trace), ("metadata", s.metadata or None),
-                    ("images", s.images or None),
-                ) if v is not None}
-                return base + (extra,) if extra else base
-            rows = [_row(s, i) for i, s in enumerate(samples)]
-            try:
-                # JSON-native rows (the common case) never call _stable and
-                # have no dicts for sort_keys to touch, so old datasets keep
-                # their exact fingerprint. _stable makes sets/opaque objects
-                # process-stable.
-                blob = json.dumps(rows, default=_stable, sort_keys=True)
-            except (TypeError, ValueError):
-                # Free-form metadata with mixed/non-str dict keys or a cycle:
-                # sort_keys/json can't encode it. repr can't raise and is
-                # address-free for primitives, so a cache MISS at worst, never
-                # a wrong HIT (GUIDE.md documents metadata as "dict -- anything").
-                blob = repr(rows)
-            h = hashlib.sha256(blob.encode()).hexdigest()[:8]
-            name = f"inline_{len(samples)}_{h}"
+            name = f"inline_{len(samples)}_{_samples_digest(samples)[:8]}"
         super().__init__(name=name, metadata=metadata)
         self._samples = samples
 
@@ -150,3 +155,12 @@ class CallableScenario(Scenario):
 
     def samples(self) -> list[Sample]:
         return list(self._fn())
+
+    def identity(self) -> dict[str, Any]:
+        """Include the returned samples in the run fingerprint so distinct callables do not collide."""
+        samples = self.samples()
+        return {
+            "name": self.name,
+            "count": len(samples),
+            "samples_sha256": _samples_digest(samples),
+        }
