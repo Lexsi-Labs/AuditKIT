@@ -276,9 +276,16 @@ def evaluate(
     samples = list(scenario.samples())
     metrics = _to_metrics(scorers if scorers is not None else scenario.default_scorers, samples)
     cfg = config or RunConfig()
+    # Reuse the already-materialized samples so a CallableScenario invokes its loader once
+    # per evaluate() call instead of re-reading on fingerprint() and build_requests().
+    spec_scenario = (
+        CallableScenario(lambda: samples, name=scenario.name, metadata=scenario.metadata)
+        if type(scenario) is CallableScenario
+        else scenario
+    )
 
     spec = RunSpec(
-        scenario=scenario,
+        scenario=spec_scenario,
         model=resolved_model,
         adapter=_to_adapter(adapter, samples),
         metrics=metrics,
