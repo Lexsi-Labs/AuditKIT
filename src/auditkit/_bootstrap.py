@@ -68,7 +68,7 @@ def paired_bootstrap(
     ``ci_level = confidence``, taken from the un-centred resampled means (the p-value uses
     centred ones). When no resample is as extreme as the observed delta,
     ``p_value`` sits at the ``1 / (n_resamples + 1)`` floor, ``p_value_floored``
-    is ``True``, and ``p_value_display`` is ``"p < 1/{n_resamples + 1}"``.
+    is ``True``, and ``p_value_display`` is ``"p <= 1/{n_resamples + 1}"``.
     Fewer than 2 pairs can't be resampled meaningfully → ``{"error": ...}``.
     ``n_resamples`` below 1 raises ``ValueError``: with none the p-value is not defined, and a negative
     count gave a negative p-value. ``confidence`` must be strictly between 0 and 1.
@@ -116,7 +116,7 @@ def paired_bootstrap(
         "delta": round(observed, 6),
         "p_value": p_rounded,
         "p_value_floored": floored,
-        "p_value_display": f"p < 1/{n_resamples + 1}" if floored else f"p = {p_rounded}",
+        "p_value_display": f"p <= 1/{n_resamples + 1}" if floored else f"p = {p_rounded}",
         "n_resamples": n_resamples,
         "significant": p < 0.05,
         "ci": [round(_percentile(boot_deltas, tail), 6), round(_percentile(boot_deltas, 1.0 - tail), 6)],

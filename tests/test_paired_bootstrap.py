@@ -146,13 +146,13 @@ def test_floored_p_value_flag_and_display():
     out_1k = paired_bootstrap(big, n_resamples=1000)
     assert out_1k["n_resamples"] == 1000
     assert out_1k["p_value_floored"] is True
-    assert out_1k["p_value_display"] == "p < 1/1001"
+    assert out_1k["p_value_display"] == "p <= 1/1001"
     assert out_1k["p_value"] == pytest.approx(1 / 1001, abs=1e-6)
 
     out_5k = paired_bootstrap(big, n_resamples=5000)
     assert out_5k["n_resamples"] == 5000
     assert out_5k["p_value_floored"] is True
-    assert out_5k["p_value_display"] == "p < 1/5001"
+    assert out_5k["p_value_display"] == "p <= 1/5001"
     assert out_5k["p_value"] < 1 / 1001
     assert out_5k["p_value"] == pytest.approx(1 / 5001, abs=1e-6)
 
@@ -177,16 +177,16 @@ def test_run_comparison_and_compare_pass_n_resamples_and_seed():
     assert sig_5k["n_resamples"] == 5000
     assert sig_5k["p_value"] < 1 / 1001
     assert sig_5k["p_value_floored"] is True
-    assert sig_5k["p_value_display"] == "p < 1/5001"
+    assert sig_5k["p_value_display"] == "p <= 1/5001"
 
     cmp_cfg = ak.compare(b, a, n_resamples=4000, seed=123)
     sig_cfg = cmp_cfg.significance("acc")
     assert sig_cfg["n_resamples"] == 4000
-    assert sig_cfg["p_value_display"] == "p < 1/4001"
+    assert sig_cfg["p_value_display"] == "p <= 1/4001"
 
     sig_override = cmp_cfg.significance("acc", n_resamples=200)
     assert sig_override["n_resamples"] == 200
-    assert sig_override["p_value_display"] == "p < 1/201"
+    assert sig_override["p_value_display"] == "p <= 1/201"
 
     noise_b = _run("nb", [0.5] * 30)
     noise_a = _run("na", [0.5 + (rng.random() - 0.5) * 0.2 for _ in range(30)])
@@ -214,8 +214,8 @@ def test_compare_result_and_experiment_pass_n_resamples_and_seed():
     assert sig_cr["n_resamples"] == 5000
     assert sig_cr["p_value"] < 1 / 1001
     assert sig_cr["p_value_floored"] is True
-    assert sig_cr["p_value_display"] == "p < 1/5001"
-    assert "p < 1/1001" in cr.summary()
+    assert sig_cr["p_value_display"] == "p <= 1/5001"
+    assert "p <= 1/1001" in cr.summary()
 
     exp = Experiment(name="resamples")
     exp.add(b)
@@ -224,4 +224,4 @@ def test_compare_result_and_experiment_pass_n_resamples_and_seed():
     assert sig_exp["n_resamples"] == 5000
     assert sig_exp["p_value"] < 1 / 1001
     assert sig_exp["p_value_floored"] is True
-    assert sig_exp["p_value_display"] == "p < 1/5001"
+    assert sig_exp["p_value_display"] == "p <= 1/5001"
