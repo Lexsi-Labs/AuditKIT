@@ -522,7 +522,7 @@ def compare(baseline_or_results, candidate=None, *, metric: str | None = None, *
     - ``compare([run1, run2, ...], metric=...)`` — a list of runs → a leaderboard
       (one dict per run, sorted by ``metric`` or the first headline metric).
 
-    ``kw`` (``pass_threshold``/``warn_threshold``) is forwarded to ``RunComparison``.
+    ``kw`` (``pass_threshold``, ``warn_threshold``, ``n_resamples``, ``seed``) is forwarded to ``RunComparison``.
     """
     if candidate is not None:
         from .comparison import RunComparison

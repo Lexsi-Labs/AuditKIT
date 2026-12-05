@@ -125,11 +125,17 @@ class RunComparison:
         *,
         pass_threshold: float = 0.02,
         warn_threshold: float = 0.05,
+        n_resamples: int = 1000,
+        seed: int = 42,
     ) -> None:
+        if n_resamples < 1:
+            raise ValueError(f"n_resamples must be at least 1, got {n_resamples}")
         self.baseline = baseline
         self.candidate = candidate
         self.pass_threshold = pass_threshold
         self.warn_threshold = warn_threshold
+        self.n_resamples = n_resamples
+        self.seed = seed
         self._diff = RunDiff(baseline, candidate)
 
     # -- metric directions (read from stored per-score dicts) --------------
@@ -277,9 +283,26 @@ class RunComparison:
         return out.get(metric) if metric else out
 
     # -- significance (shared, by sample_id) ------------------------------
-    def significance(self, metric: Optional[str] = None, *, confidence: float = 0.95) -> dict[str, Any]:
-        """Paired bootstrap of candidate minus baseline: p-value and a ``confidence`` interval on ``delta``."""
-        return paired_bootstrap(score_pairs(self.baseline, self.candidate, metric), confidence=confidence)
+    def significance(
+        self,
+        metric: Optional[str] = None,
+        *,
+        n_resamples: Optional[int] = None,
+        seed: Optional[int] = None,
+        confidence: float = 0.95,
+    ) -> dict[str, Any]:
+        """Paired bootstrap of candidate minus baseline: p-value and a ``confidence`` interval on ``delta``.
+
+        ``n_resamples`` and ``seed`` default to the values configured on this
+        :class:`RunComparison` (1000 and 42 unless overridden on construction or
+        via ``compare(a, b, n_resamples=..., seed=...)``).
+        """
+        return paired_bootstrap(
+            score_pairs(self.baseline, self.candidate, metric),
+            n_resamples=self.n_resamples if n_resamples is None else n_resamples,
+            seed=self.seed if seed is None else seed,
+            confidence=confidence,
+        )
 
     # -- size / latency tradeoff (everything measured, nothing caller-supplied) --
     def tradeoff(self, *, metric: Optional[str] = None) -> dict[str, Any]:
