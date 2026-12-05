@@ -153,7 +153,7 @@ class RunSpec:
             "engine": "native",
             "auditkit_version": getattr(auditkit, "__version__", "unknown"),
             "model": _identity(self.model, "name"),
-            "scenario": getattr(self.scenario, "name", type(self.scenario).__name__),
+            "scenario": _identity(self.scenario, "name"),
             # identity() captures the *prompt* (adapter template/system prompt,
             # judge prompt/choices), not just the type — so changing a prompt
             # changes the fingerprint and can't return a stale cached result.

@@ -92,14 +92,17 @@ def test_confidence_outside_zero_one_is_refused():
 
 
 def _run(run_id, values, metric="acc"):
-    from auditkit.report import Prediction, RunResult
+    from auditkit.report import Prediction, RunResult, Stat
 
     preds = [Prediction(run_id=run_id, task="t", sample_id=str(i), prompt="", raw_output="",
                         parsed_answer="", expected="", correct=None, score=v,
                         metadata={"scores": [{"name": metric, "value": v}]})
              for i, v in enumerate(values)]
-    return RunResult(run_id=run_id, fingerprint=run_id, stats={}, predictions=preds,
-                     headline={metric: sum(values) / len(values)})
+    stat = Stat(metric)
+    for v in values:
+        stat.add(v)
+    return RunResult(run_id=run_id, fingerprint=run_id, stats={metric: stat}, predictions=preds,
+                     headline={metric: stat.mean})
 
 
 def test_callers_report_the_ci_on_their_own_delta_direction():
@@ -132,3 +135,93 @@ def test_callers_report_the_ci_on_their_own_delta_direction():
     sig = exp.significance("acc", confidence=0.9)
     assert sig["baseline"] == "a" and sig["delta"] > 0
     assert 0 < sig["ci"][0] <= sig["delta"] <= sig["ci"][1] and sig["ci_level"] == 0.9
+
+
+# -- n_resamples, seed, and floored p-value display (#54) ---------------------
+def test_floored_p_value_flag_and_display():
+    import pytest
+
+    rng = random.Random(1)
+    big = [(rng.random() * 0.2, 0.7 + rng.random() * 0.2) for _ in range(50)]
+    out_1k = paired_bootstrap(big, n_resamples=1000)
+    assert out_1k["n_resamples"] == 1000
+    assert out_1k["p_value_floored"] is True
+    assert out_1k["p_value_display"] == "p <= 1/1001"
+    assert out_1k["p_value"] == pytest.approx(1 / 1001, abs=1e-6)
+
+    out_5k = paired_bootstrap(big, n_resamples=5000)
+    assert out_5k["n_resamples"] == 5000
+    assert out_5k["p_value_floored"] is True
+    assert out_5k["p_value_display"] == "p <= 1/5001"
+    assert out_5k["p_value"] < 1 / 1001
+    assert out_5k["p_value"] == pytest.approx(1 / 5001, abs=1e-6)
+
+    identical = paired_bootstrap([(0.4, 0.4)] * 10, n_resamples=200)
+    assert identical["n_resamples"] == 200
+    assert identical["p_value_floored"] is False
+    assert identical["p_value_display"] == f"p = {identical['p_value']}"
+
+
+def test_run_comparison_and_compare_pass_n_resamples_and_seed():
+    import pytest
+
+    import auditkit as ak
+    from auditkit.comparison import RunComparison
+
+    rng = random.Random(7)
+    low = [rng.random() * 0.2 for _ in range(40)]
+    high = [0.7 + rng.random() * 0.2 for _ in range(40)]
+    b, a = _run("b", low), _run("a", high)
+
+    sig_5k = ak.compare(b, a).significance("acc", n_resamples=5000, seed=99)
+    assert sig_5k["n_resamples"] == 5000
+    assert sig_5k["p_value"] < 1 / 1001
+    assert sig_5k["p_value_floored"] is True
+    assert sig_5k["p_value_display"] == "p <= 1/5001"
+
+    cmp_cfg = ak.compare(b, a, n_resamples=4000, seed=123)
+    sig_cfg = cmp_cfg.significance("acc")
+    assert sig_cfg["n_resamples"] == 4000
+    assert sig_cfg["p_value_display"] == "p <= 1/4001"
+
+    sig_override = cmp_cfg.significance("acc", n_resamples=200)
+    assert sig_override["n_resamples"] == 200
+    assert sig_override["p_value_display"] == "p <= 1/201"
+
+    noise_b = _run("nb", [0.5] * 30)
+    noise_a = _run("na", [0.5 + (rng.random() - 0.5) * 0.2 for _ in range(30)])
+    s1 = RunComparison(noise_b, noise_a).significance("acc", n_resamples=200, seed=1)
+    s2 = RunComparison(noise_b, noise_a).significance("acc", n_resamples=200, seed=2)
+    s1_again = ak.compare(noise_b, noise_a, n_resamples=200, seed=1).significance("acc")
+    assert s1 == s1_again
+    assert s1["ci"] != s2["ci"]
+
+    with pytest.raises(ValueError, match="n_resamples"):
+        RunComparison(b, a, n_resamples=0)
+
+
+def test_compare_result_and_experiment_pass_n_resamples_and_seed():
+    from auditkit.experiment import Experiment
+    from auditkit.model_compare import CompareResult
+
+    rng = random.Random(5)
+    low = [rng.random() * 0.2 for _ in range(40)]
+    high = [0.7 + rng.random() * 0.2 for _ in range(40)]
+    a, b = _run("a", high), _run("b", low)
+
+    cr = CompareResult(runs={"a": a, "b": b}, dataset_size=40, scorers=["acc"])
+    sig_cr = cr.significance("a", "b", "acc", n_resamples=5000, seed=7)
+    assert sig_cr["n_resamples"] == 5000
+    assert sig_cr["p_value"] < 1 / 1001
+    assert sig_cr["p_value_floored"] is True
+    assert sig_cr["p_value_display"] == "p <= 1/5001"
+    assert "p <= 1/1001" in cr.summary()
+
+    exp = Experiment(name="resamples")
+    exp.add(b)
+    exp.add(a)
+    sig_exp = exp.significance("acc", n_resamples=5000, seed=7)
+    assert sig_exp["n_resamples"] == 5000
+    assert sig_exp["p_value"] < 1 / 1001
+    assert sig_exp["p_value_floored"] is True
+    assert sig_exp["p_value_display"] == "p <= 1/5001"

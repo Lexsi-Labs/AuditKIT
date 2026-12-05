@@ -6,6 +6,9 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
 
 ### Added
 
+- `significance()` takes `n_resamples` and `seed` on `RunComparison` and `CompareResult` (`Experiment.significance`
+  takes `seed`), and its result has `n_resamples`, `p_value_floored` and `p_value_display`. A p-value at the
+  `1 / (n_resamples + 1)` floor is shown as `p <= 1/{n_resamples + 1}` (#54, by @alok-108).
 - `ak.multilingual_refusal`, `ak.refusal_scorer` and the `refusal_multilingual` red-team detector:
   refusal phrases in English, Hindi, Hinglish, Bengali, Tamil, Arabic and Swahili. `RefusalDetector`
   is English-only. The language comes from `sample.metadata["lang"]` or `sample.task`, and a
@@ -137,6 +140,13 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- Datasets built from different callables no longer share one cache fingerprint, so one no longer returns another's
+  cached results (#56, by @alok-108).
+- `GuardJudge` with Llama Guard 3 1B or Llama Guard 4 classified an empty conversation: their chat templates read only
+  text parts and rendered the prompt and response as nothing (#51, reported and first fixed in #52 by observer04).
+  The `hf:` and `vllm:` backends now try a probe turn on the template and send text parts only when the template drops
+  string content and keeps parts. Templates that need strings (Llama Guard 3 8B, ShieldGemma, Granite Guardian) render as before,
+  and the fix holds for any checkpoint name or local path and for every chat request, not only `GuardJudge`.
 - `evaluate(scorers=...)`: a bare `(sample, output)` function raised
   `FunctionScorer.__init__() missing ... 'direction'` although the docstring and the guide said it was wrapped (#49).
   A scorer has no default direction, because a wrong one flips every comparison verdict, so it now raises a

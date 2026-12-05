@@ -83,7 +83,7 @@ class Experiment:
                     mlflow.log_text(json.dumps(run.errors, default=str), "errors.json")
 
     def significance(self, metric: str, method: str = "bootstrap", n_resamples: int = 1000,
-                     confidence: float = 0.95) -> dict[str, Any]:
+                     confidence: float = 0.95, *, seed: int = 42) -> dict[str, Any]:
         """Compare the best two runs and return a p-value and a ``confidence`` interval.
 
         ``delta`` is the best run's mean minus the runner-up's, and ``ci`` bounds that same difference.
@@ -106,7 +106,7 @@ class Experiment:
         baseline_run = scored[0][1]
         contrast_run = scored[1][1]
         bs = paired_bootstrap(score_pairs(baseline_run, contrast_run, None), n_resamples=n_resamples,
-                              confidence=confidence)
+                              seed=seed, confidence=confidence)
         if "error" in bs:
             return {"error": "Need at least 2 paired predictions per run"}
         return {
@@ -114,6 +114,8 @@ class Experiment:
             "contrast": contrast_run.run_id,
             "delta": round(bs["mean_baseline"] - bs["mean_candidate"], 6),
             "p_value": bs["p_value"],
+            "p_value_floored": bs["p_value_floored"],
+            "p_value_display": bs["p_value_display"],
             "significant": bs["significant"],
             # the bootstrap's interval is on contrast − baseline; negate and swap
             "ci": [0.0 - bs["ci"][1], 0.0 - bs["ci"][0]],  # 0.0 - x: no -0.0
