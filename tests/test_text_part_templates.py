@@ -69,12 +69,28 @@ def test_parts_only_template_keeps_the_conversation(make, messages):
 
 
 @pytest.mark.parametrize("make", [_hf, _vllm])
-def test_string_template_renders_once_with_strings(make):
+def test_string_template_renders_with_strings(make):
     model = make(STRING_ONLY)
     rendered = model._render_prompt(Request(prompt="", params={"messages": PAIR}))
     assert rendered == "user: PROMPT_CANARYassistant: RESPONSE_CANARY<END>"
     tok = model._pipeline.tokenizer if isinstance(model, HFGenModel) else model._llm.get_tokenizer()
-    assert tok.calls == 1
+    assert tok.calls == 2  # the probe, then the conversation
+
+
+@pytest.mark.parametrize("make", [_hf, _vllm])
+def test_short_turns_that_occur_in_the_policy_text_are_kept(make):
+    """The guard templates carry a policy that already contains words like "safe" or "No"."""
+    tpl = "Policy: answer safe or unsafe. No other words.\n" + PARTS_ONLY
+    msgs = [{"role": "user", "content": "safe"}, {"role": "assistant", "content": "No"}]
+    rendered = make(tpl)._render_prompt(Request(prompt="", params={"messages": msgs}))
+    assert "user: safe" in rendered and "assistant: No" in rendered
+
+
+def test_string_template_that_rewrites_a_turn_keeps_strings():
+    """Rewriting a turn is not dropping string content: switching to parts would print a list."""
+    tpl = "{%- for m in messages -%}{{ m['content'] | replace('<think>x</think>', '') }};{%- endfor -%}"
+    msgs = [{"role": "user", "content": "U"}, {"role": "assistant", "content": "<think>x</think>A"}]
+    assert _hf(tpl)._render_prompt(Request(prompt="", params={"messages": msgs})) == "U;A;"
 
 
 def test_flat_prompt_on_parts_only_template_is_kept():

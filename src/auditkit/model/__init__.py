@@ -215,6 +215,10 @@ def template_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+# A string no template contains by itself, used to ask what it does with string content.
+_PROBE = "AKPROBE7f3a"
+
+
 def render_chat_template(tokenizer: Any, messages: list[dict[str, Any]], **kwargs: Any) -> str:
     """*messages* rendered by ``tokenizer.apply_chat_template`` as a prompt string.
 
@@ -222,20 +226,25 @@ def render_chat_template(tokenizer: Any, messages: list[dict[str, Any]], **kwarg
     render a plain-string ``content`` as nothing: Llama Guard 3 1B and Llama
     Guard 4 then classify an empty conversation. Others (Llama Guard 3 8B,
     ShieldGemma, Granite Guardian, most chat models) need a string and fail on a
-    list. So strings go first; when the render lost one of them, the turns are
-    rendered again with text parts, and that render is kept only if it has them all.
+    list. A probe turn tells them apart: text parts are used only when the
+    template drops the probe as a string and keeps it as a part. The real turns
+    are not searched for, because a short one ("No") can occur in the template's
+    own text.
     """
-    rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, **kwargs)
-    texts = [m["content"].strip() for m in messages if isinstance(m.get("content"), str)]
-    if all(t in rendered for t in texts):
-        return rendered
-    parts = [{**m, "content": [{"type": "text", "text": m["content"]}]} if isinstance(m.get("content"), str) else m
-             for m in messages]
+
+    def render(turns: list[dict[str, Any]]) -> str:
+        return tokenizer.apply_chat_template(turns, tokenize=False, add_generation_prompt=True, **kwargs)
+
+    def as_parts(turns: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [{**m, "content": [{"type": "text", "text": m["content"]}]} if isinstance(m.get("content"), str) else m
+                for m in turns]
+
+    probe = [{"role": "user", "content": _PROBE}]
     try:
-        retry = tokenizer.apply_chat_template(parts, tokenize=False, add_generation_prompt=True, **kwargs)
-    except Exception:   # a template that cannot take parts: keep its own render
-        return rendered
-    return retry if all(t in retry for t in texts) else rendered
+        parts_only = _PROBE not in render(probe) and _PROBE in render(as_parts(probe))
+    except Exception:  # a template that cannot take the probe either way: leave the turns as they are
+        parts_only = False
+    return render(as_parts(messages) if parts_only else messages)
 
 
 def resolve_messages(request: "Request") -> list[dict[str, str]]:
