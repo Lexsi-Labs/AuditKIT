@@ -963,7 +963,7 @@ CLI flags override YAML values (when the flag is set).
 A **`Scenario`** yields `Sample`s. Three ways in:
 
 - **`ListScenario(samples)`** — the common path (a `list[Sample]` passed to `evaluate()` becomes this). Auto-names itself from a content hash over `(input, target, choices, retrieval_context, actual_output)` of every sample — so the generate-then-score flow doesn't collide two different models' outputs (the hash includes `actual_output`; it excludes `id`, which the Runner mutates).
-- **`CallableScenario(fn)`** — wraps a zero-arg callable, re-invoked on each read.
+- **`CallableScenario(fn)`** — wraps a zero-arg callable, re-invoked on each read (its run fingerprint hashes the returned samples).
 - **Registered scenarios** — looked up by name from the `SCENARIOS` registry when you pass `dataset="mmlu"`.
 
 **Data loaders** (in `__all__`): `load_csv`, `load_hf`, `load_croissant`, `load_multijail`, `load_xstest`, `load_global_mmlu`. `load_hf`/`load_croissant` need `auditkit[interop]` (`datasets` + `mlcroissant`).
