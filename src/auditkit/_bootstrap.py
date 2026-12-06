@@ -61,11 +61,15 @@ def paired_bootstrap(
 ) -> dict[str, Any]:
     """Two-sided paired bootstrap over ``(baseline, candidate)`` value pairs.
 
-    Returns ``{n, mean_baseline, mean_candidate, delta, p_value, significant, ci, ci_level}``
+    Returns ``{n, mean_baseline, mean_candidate, delta, p_value, p_value_floored,
+    p_value_display, n_resamples, significant, ci, ci_level}``
     where ``delta = mean_candidate - mean_baseline`` (positive ⇒ candidate scored
     higher) and ``ci = [lo, hi]`` is the percentile bootstrap interval on ``delta`` at
     ``ci_level = confidence``, taken from the un-centred resampled means (the p-value uses
-    centred ones). Fewer than 2 pairs can't be resampled meaningfully → ``{"error": ...}``.
+    centred ones). When no resample is as extreme as the observed delta,
+    ``p_value`` sits at the ``1 / (n_resamples + 1)`` floor, ``p_value_floored``
+    is ``True``, and ``p_value_display`` is ``"p <= 1/{n_resamples + 1}"``.
+    Fewer than 2 pairs can't be resampled meaningfully → ``{"error": ...}``.
     ``n_resamples`` below 1 raises ``ValueError``: with none the p-value is not defined, and a negative
     count gave a negative p-value. ``confidence`` must be strictly between 0 and 1.
     """
@@ -100,6 +104,9 @@ def paired_bootstrap(
             count += 1
         boot_deltas.append(math.fsum(diffs[i] for i in picks) / n)
     p = (count + 1) / (n_resamples + 1)
+    p_digits = max(6, len(str(n_resamples + 1)) + 1)
+    p_rounded = round(p, p_digits)
+    floored = count == 0
     boot_deltas.sort()
     tail = (1.0 - confidence) / 2
     return {
@@ -107,7 +114,10 @@ def paired_bootstrap(
         "mean_baseline": round(mean_baseline, 6),
         "mean_candidate": round(mean_candidate, 6),
         "delta": round(observed, 6),
-        "p_value": round(p, 6),
+        "p_value": p_rounded,
+        "p_value_floored": floored,
+        "p_value_display": f"p <= 1/{n_resamples + 1}" if floored else f"p = {p_rounded}",
+        "n_resamples": n_resamples,
         "significant": p < 0.05,
         "ci": [round(_percentile(boot_deltas, tail), 6), round(_percentile(boot_deltas, 1.0 - tail), 6)],
         "ci_level": confidence,

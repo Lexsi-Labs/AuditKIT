@@ -89,8 +89,16 @@ class CompareResult:
                 return m.winner
         return None
 
-    def significance(self, model_a: str, model_b: str, metric: str | None = None,
-                     *, confidence: float = 0.95) -> dict[str, Any]:
+    def significance(
+        self,
+        model_a: str,
+        model_b: str,
+        metric: str | None = None,
+        *,
+        n_resamples: int = 1000,
+        seed: int = 42,
+        confidence: float = 0.95,
+    ) -> dict[str, Any]:
         """Paired-bootstrap significance test between two models on a given metric.
 
         Per-sample scores are aligned **by sample_id** (via the shared
@@ -108,7 +116,12 @@ class CompareResult:
         if target is None:
             return {"error": "No metrics available"}
 
-        bs = paired_bootstrap(score_pairs(run_a, run_b, target), confidence=confidence)
+        bs = paired_bootstrap(
+            score_pairs(run_a, run_b, target),
+            n_resamples=n_resamples,
+            seed=seed,
+            confidence=confidence,
+        )
         if "error" in bs:
             return {"error": bs["error"], "model_a": model_a, "model_b": model_b, "metric": target}
         return {
@@ -119,6 +132,9 @@ class CompareResult:
             "mean_b": bs["mean_candidate"],
             "delta": round(bs["mean_baseline"] - bs["mean_candidate"], 6),  # a − b
             "p_value": bs["p_value"],
+            "p_value_floored": bs["p_value_floored"],
+            "p_value_display": bs["p_value_display"],
+            "n_resamples": bs["n_resamples"],
             "significant": bs["significant"],
             # the bootstrap's interval is on b − a; negate and swap for a − b
             "ci": [0.0 - bs["ci"][1], 0.0 - bs["ci"][0]],  # 0.0 - x: no -0.0
@@ -474,9 +490,13 @@ class CompareResult:
         for i, a in enumerate(model_names):
             for b in model_names[i + 1:]:
                 sig = self.significance(a, b)
-                p = sig.get("p_value", 1)
+                p_str = (
+                    sig["p_value_display"]
+                    if sig.get("p_value_floored")
+                    else f"p={sig.get('p_value', 1):.4f}"
+                )
                 label = "significant" if sig.get("significant") else "not significant"
-                lines.append(f"  {a} vs {b}: p={p:.4f} ({label})")
+                lines.append(f"  {a} vs {b}: {p_str} ({label})")
 
         return "\n".join(lines)
 

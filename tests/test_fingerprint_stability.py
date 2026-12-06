@@ -172,3 +172,102 @@ class TestAuditkitVersionInFingerprint:
         monkeypatch.setattr(auditkit, "__version__", "0.0.0-test-b")
         fp_b = rs.fingerprint()
         assert fp_a != fp_b
+
+
+class TestCallableScenarioFingerprint:
+    def test_distinct_callable_datasets_do_not_collide_in_cache(self, tmp_path, monkeypatch):
+        import auditkit as ak
+
+        monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+        calls: list[list[str]] = []
+
+        def model(prompts):
+            calls.append(prompts)
+            return ["4" if "2+2" in p else "6" if "3+3" in p else "WRONG" for p in prompts]
+
+        def load_math():
+            return [Sample(input="2+2", target="4"), Sample(input="3+3", target="6")]
+
+        def load_geography():
+            return [Sample(input="Capital of France?", target="Paris")]
+
+        r1 = ak.evaluate(load_math, model=model, scorers=["exact_match"])
+        r2 = ak.evaluate(load_geography, model=model, scorers=["exact_match"])
+
+        assert r1.fingerprint != r2.fingerprint
+        assert len(calls) == 2
+        assert r1.headline["exact_match"] == 1.0
+        assert r2.headline["exact_match"] == 0.0
+        assert [p.prompt for p in r2.predictions] == ["Capital of France?"]
+
+    def test_direct_runspec_separates_callable_scenarios(self):
+        from auditkit.adapter import GenerationAdapter
+        from auditkit.model import AutoModel
+        from auditkit.runspec import RunSpec
+        from auditkit.scenario import CallableScenario
+
+        model = AutoModel.resolve("echo")
+        adapter = GenerationAdapter()
+
+        fp_a = RunSpec(
+            scenario=CallableScenario(lambda: [Sample(input="a", target="a")], name="shared"),
+            model=model,
+            adapter=adapter,
+            metrics=[],
+        ).fingerprint()
+        fp_b = RunSpec(
+            scenario=CallableScenario(lambda: [Sample(input="b", target="b")], name="shared"),
+            model=model,
+            adapter=adapter,
+            metrics=[],
+        ).fingerprint()
+        assert fp_a != fp_b
+
+    def test_reused_samples_hit_cache_and_invoke_loader_once(self, tmp_path, monkeypatch):
+        import auditkit as ak
+
+        monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+        data = [Sample(input="hi", target="hi")]
+        loader_calls = 0
+        model_calls: list[list[str]] = []
+
+        def load():
+            nonlocal loader_calls
+            loader_calls += 1
+            return data
+
+        def model(prompts):
+            model_calls.append(prompts)
+            return ["hi" for _ in prompts]
+
+        r1 = ak.evaluate(load, model=model, scorers=["exact_match"])
+        r2 = ak.evaluate(load, model=model, scorers=["exact_match"])
+
+        assert loader_calls == 2
+        assert len(model_calls) == 1
+        assert r1.fingerprint == r2.fingerprint
+
+        r3 = ak.evaluate(
+            lambda: [Sample(input="hi", target="hi", id="custom-id")],
+            model=model,
+            scorers=["exact_match"],
+        )
+        assert r3.fingerprint != r1.fingerprint
+        assert len(model_calls) == 2
+
+    def test_mutated_callable_output_busts_cache(self, tmp_path, monkeypatch):
+        import auditkit as ak
+
+        monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+        state = {"answer": "positive"}
+
+        def load():
+            return [Sample(input="q", target="positive", actual_output=state["answer"])]
+
+        r1 = ak.evaluate(load, model="precomputed", scorers=["exact_match"])
+        state["answer"] = "negative"
+        r2 = ak.evaluate(load, model="precomputed", scorers=["exact_match"])
+
+        assert r1.fingerprint != r2.fingerprint
+        assert r1.headline["exact_match"] == 1.0
+        assert r2.headline["exact_match"] == 0.0

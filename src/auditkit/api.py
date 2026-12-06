@@ -276,9 +276,16 @@ def evaluate(
     samples = list(scenario.samples())
     metrics = _to_metrics(scorers if scorers is not None else scenario.default_scorers, samples)
     cfg = config or RunConfig()
+    # Reuse the already-materialized samples so a CallableScenario invokes its loader once
+    # per evaluate() call instead of re-reading on fingerprint() and build_requests().
+    spec_scenario = (
+        CallableScenario(lambda: samples, name=scenario.name, metadata=scenario.metadata)
+        if type(scenario) is CallableScenario
+        else scenario
+    )
 
     spec = RunSpec(
-        scenario=scenario,
+        scenario=spec_scenario,
         model=resolved_model,
         adapter=_to_adapter(adapter, samples),
         metrics=metrics,
@@ -515,7 +522,7 @@ def compare(baseline_or_results, candidate=None, *, metric: str | None = None, *
     - ``compare([run1, run2, ...], metric=...)`` — a list of runs → a leaderboard
       (one dict per run, sorted by ``metric`` or the first headline metric).
 
-    ``kw`` (``pass_threshold``/``warn_threshold``) is forwarded to ``RunComparison``.
+    ``kw`` (``pass_threshold``, ``warn_threshold``, ``n_resamples``, ``seed``) is forwarded to ``RunComparison``.
     """
     if candidate is not None:
         from .comparison import RunComparison
