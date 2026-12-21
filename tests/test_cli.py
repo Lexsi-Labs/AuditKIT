@@ -90,3 +90,25 @@ def test_split_seed_flag_reaches_splitconfig(monkeypatch, tmp_path):
     _run_eval(args)
 
     assert captured["config"].split.seed == 99
+
+
+def test_subject_flag_reaches_mmlu_scenario(monkeypatch):
+    """--subject must configure the mmlu scenario, not be passed to model construction."""
+    captured = {}
+
+    def fake_evaluate(dataset, **kwargs):
+        captured["dataset"] = dataset
+        captured.update(kwargs)
+        result = MagicMock()
+        result.summary.return_value = "ok"
+        return result
+
+    monkeypatch.setattr("auditkit.cli.evaluate", fake_evaluate)
+    from auditkit.scenarios.mmlu import MMLUScenario
+
+    args = _parse(["--model", "echo", "--dataset", "mmlu", "--subject", "abstract_algebra"])
+    _run_eval(args)
+
+    assert isinstance(captured["dataset"], MMLUScenario)
+    assert captured["dataset"].subject == "abstract_algebra"
+    assert "subject" not in captured
