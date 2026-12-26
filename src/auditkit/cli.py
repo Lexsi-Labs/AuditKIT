@@ -27,6 +27,15 @@ def _load_yaml_config(path: str) -> dict:
             )
 
 
+_EVAL_DEFAULTS = {
+    "format": "json",
+    "adapter": "generation",
+    "system_prompt": "You are a helpful assistant.",
+    "instruction": "Answer the following question:",
+    "template": "{input}",
+}
+
+
 def _merge_yaml(args: argparse.Namespace, cfg: dict) -> argparse.Namespace:
     """Overlay YAML keys onto CLI args (CLI flags take precedence when not None)."""
     mapping = {
@@ -71,7 +80,7 @@ def _build_eval_parser(prog: str = "auditkit eval") -> argparse.ArgumentParser:
     p.add_argument("--input-col", default="input", help="CSV input column")
     p.add_argument("--target-col", default="target", help="CSV target column")
     p.add_argument("--output", "-o", help="Save results to path")
-    p.add_argument("--format", choices=["json", "csv", "md"], default="json", help="Output format")
+    p.add_argument("--format", choices=["json", "csv", "md"], help="Output format (default: json)")
     p.add_argument("--temperature", type=float, help="Generation temperature")
     p.add_argument("--top-p", type=float, help="Nucleus sampling top-p")
     p.add_argument("--max-tokens", type=int, help="Max tokens to generate")
@@ -95,10 +104,10 @@ def _build_eval_parser(prog: str = "auditkit eval") -> argparse.ArgumentParser:
     p.add_argument("--engine", choices=["native", "lmeval"], default="native",
                    help="Eval engine: 'native' spine (default) or 'lmeval' (lm-eval harness)")
     p.add_argument("--tasks", help="lm-eval task name(s), comma-separated (with --engine lmeval)")
-    p.add_argument("--adapter", default="generation", choices=["generation", "chat", "instruction", "fewshot", "rag", "template"], help="Adapter type")
-    p.add_argument("--system-prompt", default="You are a helpful assistant.", help="System prompt (for chat adapter)")
-    p.add_argument("--instruction", default="Answer the following question:", help="Instruction prefix (for instruction adapter)")
-    p.add_argument("--template", default="{input}", help="Template string (for template adapter)")
+    p.add_argument("--adapter", choices=["generation", "chat", "instruction", "fewshot", "rag", "template"], help="Adapter type (default: generation)")
+    p.add_argument("--system-prompt", help="System prompt (for chat adapter; default: You are a helpful assistant.)")
+    p.add_argument("--instruction", help="Instruction prefix (for instruction adapter; default: Answer the following question:)")
+    p.add_argument("--template", help="Template string (for template adapter; default: {input})")
     p.add_argument(
         "--gpu-memory-utilization",
         type=float,
@@ -113,6 +122,9 @@ def _run_eval(args: argparse.Namespace, yaml_prompts: list[str] | None = None) -
     if args.config:
         cfg = _load_yaml_config(args.config)
         args = _merge_yaml(args, cfg)
+    for ns_key, default in _EVAL_DEFAULTS.items():
+        if getattr(args, ns_key, None) is None:
+            setattr(args, ns_key, default)
     if not args.model:
         print("auditkit eval: error: --model is required (or set model: in the --config file)", file=sys.stderr)
         sys.exit(2)
