@@ -27,6 +27,11 @@ def _load_yaml_config(path: str) -> dict:
             )
 
 
+_EVAL_CHOICES = {
+    "format": ("json", "csv", "md"),
+    "adapter": ("generation", "chat", "instruction", "fewshot", "rag", "template"),
+}
+
 _EVAL_DEFAULTS = {
     "format": "json",
     "adapter": "generation",
@@ -125,6 +130,12 @@ def _run_eval(args: argparse.Namespace, yaml_prompts: list[str] | None = None) -
     for ns_key, default in _EVAL_DEFAULTS.items():
         if getattr(args, ns_key, None) is None:
             setattr(args, ns_key, default)
+    for ns_key, allowed in _EVAL_CHOICES.items():
+        # argparse validates the flags; a value from the YAML file has not been checked yet.
+        if getattr(args, ns_key) not in allowed:
+            print(f"auditkit eval: error: invalid {ns_key} {getattr(args, ns_key)!r} "
+                  f"(choose from {', '.join(allowed)})", file=sys.stderr)
+            sys.exit(2)
     if not args.model:
         print("auditkit eval: error: --model is required (or set model: in the --config file)", file=sys.stderr)
         sys.exit(2)

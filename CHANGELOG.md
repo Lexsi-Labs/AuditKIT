@@ -140,6 +140,11 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- `auditkit eval --config FILE` ignored `format`, `adapter`, `system_prompt`, `instruction` and `template` from the
+  file, because their flags had non-empty defaults (a `format: csv` run still wrote JSON; `adapter: chat` ran plain
+  generation). The flags now default to unset and the documented defaults apply after the file is read. A flag still
+  wins over the file, and an unknown `format` or `adapter` in the file is a usage error before the run starts, not a
+  traceback after it (#62, by @adarsh-gautam-sys).
 - Datasets built from different callables no longer share one cache fingerprint, so one no longer returns another's
   cached results (#56, by @alok-108).
 - `GuardJudge` with Llama Guard 3 1B or Llama Guard 4 classified an empty conversation: their chat templates read only

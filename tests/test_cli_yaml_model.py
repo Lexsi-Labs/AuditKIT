@@ -94,3 +94,13 @@ def test_cli_default_flags_still_override_yaml_values(tmp_path):
     main(["eval", "--config", str(cfg), "--format", "json", "--adapter", "generation"])
     data = json.loads(out.read_text())
     assert data["predictions"][0]["prompt"] == "hello"
+
+
+@pytest.mark.parametrize("line", ["format: xml", "adapter: chatty"])
+def test_an_unknown_format_or_adapter_in_the_file_is_a_clear_error(tmp_path, capsys, line):
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text(f'model: echo\nprompts: ["hi"]\n{line}\n')
+    with pytest.raises(SystemExit) as e:
+        main(["eval", "--config", str(cfg)])
+    key = line.split(":")[0]
+    assert e.value.code == 2 and f"invalid {key}" in capsys.readouterr().err
