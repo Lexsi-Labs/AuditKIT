@@ -140,6 +140,9 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- `hf:` models shared by several threads (a suite running cases in parallel) each loaded the pipeline on the first call.
+  Concurrent `from_pretrained` calls also race on transformers' global initialisation state. Loading now happens one
+  at a time per process, and a thread that waited reuses the pipeline the first one built.
 - `lexsi_login()` swaps the SDK's environment variable into the process for the call and restores it afterwards. Two
   concurrent logins could read or restore each other's value (one saw none, or left the other's behind), and a login
   that relied on the environment fallback could pick up another login's value. Concurrent logins no longer see each
