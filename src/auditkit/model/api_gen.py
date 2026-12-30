@@ -31,6 +31,21 @@ def _is_openai_host(api_base: str) -> bool:
     return host == "openai.com" or host.endswith(".openai.com")
 
 
+def _env_api_key(api_base: str) -> str | None:
+    """The key taken from the environment for *api_base* when none is passed.
+
+    A custom host (self-hosted vLLM/SGLang/Ollama, Azure, ...) gets ``API_KEY`` and never the OpenAI key. OpenAI's own
+    host gets ``OPENAI_API_KEY``, and ``API_KEY`` only if it looks like an OpenAI key: ``API_KEY`` often holds a
+    self-hosted target's key, and a judge or attacker left on the default host would otherwise send it to OpenAI.
+    """
+    generic = os.environ.get("API_KEY")
+    if not _is_openai_host(api_base):
+        return generic or None
+    if os.environ.get("OPENAI_API_KEY"):
+        return os.environ["OPENAI_API_KEY"]
+    return generic if generic and generic.startswith("sk-") else None
+
+
 # OpenAI-compatible endpoints (the whole point of this backend) use
 # OpenAI's own kwarg names.
 _KEY_MAP = {
@@ -166,10 +181,10 @@ class APIModel(Model):
     api_base
         Base URL of the API endpoint (default: ``https://api.openai.com/v1``).
     api_key
-        API key. Falls back to the ``API_KEY`` env var; ``OPENAI_API_KEY`` is
-        used only when ``api_base`` points at OpenAI itself, so a custom
-        ``api_base`` (a self-hosted vLLM/SGLang/Ollama server) never receives
-        your real OpenAI key -- pass ``api_key`` (or set ``API_KEY``) for those.
+        API key. When not given: a custom ``api_base`` (a self-hosted
+        vLLM/SGLang/Ollama server) gets the ``API_KEY`` env var and never your
+        OpenAI key; OpenAI's own host gets ``OPENAI_API_KEY``, or ``API_KEY``
+        only if that starts with ``sk-``.
     chat_template
         If True (default), uses ``/chat/completions`` with messages format.
         If False, uses ``/completions`` with raw prompt.
@@ -207,13 +222,7 @@ class APIModel(Model):
         self._notes_lock = threading.Lock()
         self._model_name = model
         self._api_base = api_base.rstrip("/")
-        self._api_key = api_key or os.environ.get("API_KEY")
-        # OPENAI_API_KEY is a fallback ONLY for OpenAI's own host. A custom
-        # api_base (self-hosted vLLM/SGLang/Ollama, Azure, ...) must never be
-        # handed the user's real OpenAI key; it requires an explicit api_key=
-        # or API_KEY instead. (agent: is already protected this way.)
-        if not self._api_key and _is_openai_host(self._api_base):
-            self._api_key = os.environ.get("OPENAI_API_KEY")
+        self._api_key = api_key or _env_api_key(self._api_base)
         self._chat_template = chat_template
         # verify=/proxies=/cert=/timeout= are real requests.Session concerns,
         # not API request-body fields -- split them out so e.g.

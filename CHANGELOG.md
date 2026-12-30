@@ -140,6 +140,10 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- `api:` / `APIModel` sent the `API_KEY` environment variable to `api.openai.com` when `api_base` was left at its
+  default, so a judge or attacker with no `api_base` was handed the key meant for a self-hosted target. On OpenAI's
+  own host `OPENAI_API_KEY` is used, and `API_KEY` only when it starts with `sk-`. A custom host still gets `API_KEY`
+  and never `OPENAI_API_KEY`.
 - The default name of a `CallableModel` (`callable:<name>:<hash>`) changed from one process to the next whenever the
   function held a nested comprehension, lambda or inner function (Python 3.10 and 3.11 put a memory address in the hash)
   or a `{...}` set literal (its order follows `PYTHONHASHSEED`). The name, the run fingerprint and the cache key now
