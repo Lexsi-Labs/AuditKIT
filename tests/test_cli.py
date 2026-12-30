@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from auditkit.cli import _build_eval_parser, _run_eval
+import pytest
+
+from auditkit.cli import _build_eval_parser, _run_eval, main
 
 
 def _parse(argv):
@@ -90,3 +92,36 @@ def test_split_seed_flag_reaches_splitconfig(monkeypatch, tmp_path):
     _run_eval(args)
 
     assert captured["config"].split.seed == 99
+
+
+def _fake_mmlu(monkeypatch):
+    """Stand in for ``datasets`` and record the config MMLU is loaded with."""
+    import sys
+    import types
+
+    calls = []
+
+    def load_dataset(path, name=None, split=None):
+        calls.append((path, name, split))
+        return [{"question": "2+2=", "choices": ["3", "4"], "answer": 1}]
+
+    monkeypatch.setitem(sys.modules, "datasets", types.SimpleNamespace(load_dataset=load_dataset))
+    return calls
+
+
+def test_eval_subject_reaches_the_mmlu_scenario(monkeypatch, capsys):
+    calls = _fake_mmlu(monkeypatch)
+    main(["eval", "--dataset", "mmlu", "--subject", "abstract_algebra", "--model", "echo"])
+    assert calls and set(calls) == {("cais/mmlu", "abstract_algebra", "test")}
+
+
+def test_eval_mmlu_without_subject_loads_all(monkeypatch):
+    calls = _fake_mmlu(monkeypatch)
+    main(["eval", "--dataset", "mmlu", "--model", "echo"])
+    assert calls and {c[1] for c in calls} == {"all"}
+
+
+def test_eval_subject_with_another_dataset_is_an_error(capsys):
+    with pytest.raises(SystemExit) as e:
+        main(["eval", "--dataset", "gsm8k", "--subject", "x", "--model", "echo"])
+    assert e.value.code == 2 and "--subject" in capsys.readouterr().err

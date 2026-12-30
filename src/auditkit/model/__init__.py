@@ -743,6 +743,22 @@ def _stable_capture_repr(value: Any) -> Optional[str]:
     return None
 
 
+def _code_fingerprint(code: Any) -> str:
+    """A process-stable string for a code object. Nested code objects (a comprehension, lambda or inner def) sit in
+    ``co_consts`` and their repr holds a memory address on Python 3.10 and 3.11, so they are hashed by content; a
+    ``{...}`` membership test compiles to a frozenset constant whose repr order depends on PYTHONHASHSEED, so set
+    elements are sorted."""
+    def _const(c: Any) -> str:
+        if hasattr(c, "co_code"):
+            return _code_fingerprint(c)
+        if isinstance(c, tuple):
+            return "(" + ",".join(_const(x) for x in c) + ",)"
+        if isinstance(c, (frozenset, set)):
+            return "{" + ",".join(sorted(_const(x) for x in c)) + "}"
+        return repr(c)
+    return repr((code.co_code, code.co_names, tuple(_const(c) for c in code.co_consts), code.co_freevars))
+
+
 def _default_callable_name(fn: Callable[..., Any]) -> str:
     """A default name that actually distinguishes different wrapped callables.
 
@@ -762,8 +778,7 @@ def _default_callable_name(fn: Callable[..., Any]) -> str:
         # in co_names/co_consts, addressed by index -- two functions that
         # call different methods (e.g. .upper() vs .lower()) can have
         # byte-identical co_code while only their co_names differ.
-        parts += [repr(code.co_code), repr(code.co_names), repr(code.co_consts),
-                  repr(code.co_freevars)]
+        parts.append(_code_fingerprint(code))
     else:
         parts.append(repr(fn))
     # Bytecode is identical for every closure built by the same factory: a

@@ -77,6 +77,8 @@ custom `api_base` — a self-hosted vLLM/SGLang/Ollama server, or Azure
 (`*.openai.azure.com`) — never receives your real OpenAI key; it needs an
 explicit `api_key=` or the `API_KEY` env var. vLLM and SGLang ignore the key
 unless started with `--api-key`, so any string such as `"EMPTY"` works.
+On OpenAI's own host `API_KEY` is sent only when it starts with `sk-`, so a key meant for a self-hosted
+target is not sent to OpenAI when `api_base` is left at its default.
 
 For SGLang specifics (why it gets its own environment, `check_compat()`, the
 model-name `:` gotcha), see [SGLang](SGLANG.md).

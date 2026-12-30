@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from typing import Any
 
 from . import (
@@ -54,6 +55,9 @@ _LOAD_TIME_KWARGS = frozenset({
 _PIPELINE_TOP_LEVEL_LOAD_KWARGS = frozenset({
     "torch_dtype", "dtype", "device_map", "trust_remote_code", "revision", "use_fast",
 })
+
+
+_LOAD_LOCK = threading.RLock()   # serialises model loading (see HFGenModel._ensure_pipeline)
 
 
 class HFGenModel(Model):
@@ -219,6 +223,13 @@ class HFGenModel(Model):
     def _ensure_pipeline(self) -> None:
         if self._pipeline is not None:
             return
+        # One load at a time per process: threads that share this backend (a suite running cases in parallel)
+        # would each load it, and concurrent from_pretrained calls race on transformers' global init state.
+        with _LOAD_LOCK:
+            if self._pipeline is None:
+                self._load_pipeline()
+
+    def _load_pipeline(self) -> None:
         try:
             import torch  # noqa: F401 -- forces a clear ExtraNotInstalled if torch is missing
             from transformers import pipeline

@@ -520,7 +520,8 @@ def compare(baseline_or_results, candidate=None, *, metric: str | None = None, *
       :class:`~auditkit.comparison.RunComparison` (per-task deltas, pass/warn/fail,
       newly-wrong browser, retention, significance). This is the base-vs-pruned view.
     - ``compare([run1, run2, ...], metric=...)`` — a list of runs → a leaderboard
-      (one dict per run, sorted by ``metric`` or the first headline metric).
+      (one dict per run, best first on ``metric`` or the first headline metric,
+      following the metric's direction; a run without a finite value is last).
 
     ``kw`` (``pass_threshold``, ``warn_threshold``, ``n_resamples``, ``seed``) is forwarded to ``RunComparison``.
     """
@@ -538,7 +539,8 @@ def compare(baseline_or_results, candidate=None, *, metric: str | None = None, *
         row.update(r.headline)
         rows.append(row)
     if first:
-        rows.sort(key=lambda x: x.get(first, 0), reverse=True)
+        from .experiment import rank_rows
+        rows = rank_rows(rows, first, list(results))
     return rows
 
 

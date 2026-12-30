@@ -50,9 +50,9 @@ auditkit eval --engine lmeval --tasks mmlu,gsm8k --model hf:gpt2
 | `--input-col` | CSV input column (default: input) |
 | `--target-col` | CSV target column (default: target) |
 | `--dataset` | Built-in scenario: `mmlu`, `gsm8k`, `arc`, `hellaswag`, `truthfulqa`, `humaneval` |
-| `--subject` | MMLU subject (with `--dataset mmlu`) |
+| `--subject` | MMLU subject (with `--dataset mmlu`; any other dataset is an error) |
 | `--output` / `-o` | Output file path |
-| `--format` | json, csv, or md |
+| `--format` | json, csv, or md (default json; also settable as `format:` in the `--config` file) |
 | `--experiment` | Experiment name |
 | `--tag` | Tag (can repeat) |
 | `--temperature` | Generation temperature |

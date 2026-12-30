@@ -13,7 +13,9 @@ import is lazy, so this module imports fine without it. Calling
 
 from __future__ import annotations
 
+import functools
 import os
+import threading
 from typing import Any, Optional
 
 from .errors import AuditKitError, ExtraNotInstalled
@@ -42,6 +44,22 @@ def _current_username(lexsi: Any) -> Optional[str]:
         return None
 
 
+# lexsi_sdk reads its credential from a process environment variable, so a login swaps it in for the call. Two logins
+# at once would read or restore each other's value, so they run one at a time, and the environment fallback is read
+# under the same lock. Ceiling: other code that reads the variable during a login still sees the swapped value.
+_LOGIN_LOCK = threading.Lock()
+
+
+def _one_login_at_a_time(fn):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with _LOGIN_LOCK:
+            return fn(*args, **kwargs)
+
+    return wrapper
+
+
+@_one_login_at_a_time
 def _lexsi_login(
     org: str,
     workspace: str,
@@ -145,6 +163,6 @@ def lexsi_login(
         ak.run_lmeval(..., lexsi_org="Plans Testt", lexsi_workspace="TextNewFlow",
                        lexsi_project="Evals Benchmark A")
     """
-    resolved_token = sdk_access_token or os.environ.get("SDK_ACCESS_TOKEN")
-    return _lexsi_login(org_name, workspace_name, project_name, token=resolved_token,
+    # The environment fallback is read inside _lexsi_login, under its lock.
+    return _lexsi_login(org_name, workspace_name, project_name, token=sdk_access_token,
                          api_url=api_url, app_url=app_url)

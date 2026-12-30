@@ -338,7 +338,7 @@ The `precomputed` model reads `Sample.actual_output` and makes zero model calls.
 ### `ak.compare(...)` — polymorphic
 
 ```python
-ak.compare([r1, r2, r3], metric="exact_match")   # → leaderboard: list[dict] sorted desc
+ak.compare([r1, r2, r3], metric="exact_match")   # → leaderboard: list[dict], best first (lowest first for a lower-is-better metric)
 ak.compare(baseline_run, candidate_run)          # → RunComparison (per-task deltas, grades)
 ak.compare(base, cand, pass_threshold=0.02, warn_threshold=0.05)   # thresholds forwarded
 ```

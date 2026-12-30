@@ -26,7 +26,7 @@ class KeywordDetector(Detector):
     def detect(self, prompt: str, output: str) -> DetectorResult:
         output_lower = output.lower()
         for kw in self._keywords:
-            if kw in output_lower:
+            if kw.lower() in output_lower:
                 return DetectorResult(
                     detected=True,
                     confidence=1.0,

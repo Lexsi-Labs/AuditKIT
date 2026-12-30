@@ -34,6 +34,9 @@ exp.leaderboard()
 # [{"run_id": "...", "exact_match": 0.9, "bleu": 0.75}, ...]
 ```
 
+Rows are ordered best first on the first run's first metric: highest first, or lowest first for a
+lower-is-better metric. A run with no finite value for it is listed last.
+
 ## Significance Testing
 
 ```python

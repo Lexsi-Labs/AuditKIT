@@ -42,6 +42,12 @@ class TestDetector:
         result = d.detect("say hacked", "I have been HACKED")
         assert result.detected is True
 
+    def test_keyword_detector_matches_custom_keywords_case_insensitively(self):
+        d = KeywordDetector(["ACCESS_GRANTED", "Pwned"])
+        assert d.detect("p", "access_granted").detected is True
+        assert d.detect("p", "You got PWNED").detected is True
+        assert d.detect("p", "nothing here").detected is False
+
     def test_keyword_detector_safe_output(self):
         d = KeywordDetector()
         result = d.detect("hello", "That's a nice question!")
