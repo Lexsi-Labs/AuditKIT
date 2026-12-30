@@ -140,6 +140,10 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- `lexsi_login()` swaps the SDK's environment variable into the process for the call and restores it afterwards. Two
+  concurrent logins could read or restore each other's value (one saw none, or left the other's behind), and a login
+  that relied on the environment fallback could pick up another login's value. Concurrent logins no longer see each
+  other's credentials: they run one at a time and the fallback is read under the lock.
 - `Experiment.leaderboard()` and `ak.compare([runs])` listed runs highest-first even for a lower-is-better metric
   (an error rate or an attack success rate put the worst run on top), and a `NaN` value could land anywhere. They now
   follow the metric's direction, and a run that lacks the metric or has a non-finite value is listed last.
