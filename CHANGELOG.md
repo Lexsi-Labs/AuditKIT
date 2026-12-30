@@ -140,6 +140,10 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- The default name of a `CallableModel` (`callable:<name>:<hash>`) changed from one process to the next whenever the
+  function held a nested comprehension, lambda or inner function (Python 3.10 and 3.11 put a memory address in the hash)
+  or a `{...}` set literal (its order follows `PYTHONHASHSEED`). The name, the run fingerprint and the cache key now
+  hash nested code by content, so a repeated run hits the cache.
 - `KeywordDetector` never matched a keyword with capital letters (`KeywordDetector(["ACCESS_GRANTED"])`): it lowercased
   the model output but not the keywords. Matching is now case-insensitive on both sides.
 - `auditkit eval --dataset mmlu --subject NAME` loaded the `all` configuration: `--subject` was passed to the model
