@@ -140,6 +140,9 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- `Experiment.leaderboard()` and `ak.compare([runs])` listed runs highest-first even for a lower-is-better metric
+  (an error rate or an attack success rate put the worst run on top), and a `NaN` value could land anywhere. They now
+  follow the metric's direction, and a run that lacks the metric or has a non-finite value is listed last.
 - `evaluate(..., annotators=[RegexAnnotator(...)], extract_with=...)`: a pattern that matched none of the outputs
   left every score on the no-match fallback, so the headline read as a real `0.0` with `errors=[]`. The run now
   logs a warning and records the annotator in `RunResult.errors` ("matched none of N output(s)").

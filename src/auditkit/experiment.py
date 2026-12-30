@@ -2,14 +2,28 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .diff import RunDiff
+from .diff import RunDiff, direction_for, metric_directions
 from .errors import ExtraNotInstalled
 from .report import RunResult
+from .types import Direction
+
+
+def rank_rows(rows: list[dict[str, Any]], metric: str, runs: list[RunResult]) -> list[dict[str, Any]]:
+    """Rows best first on *metric*, following its direction (lowest first for a lower-is-better metric). A row that
+    lacks the metric, or whose value is not a finite number, goes last: never ranked as 0, never disturbing the rest."""
+    def finite(row: dict[str, Any]) -> bool:
+        v = row.get(metric)
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+    lower_is_better = direction_for(metric, metric_directions(runs)) == Direction.MINIMIZE
+    ranked = sorted((r for r in rows if finite(r)), key=lambda r: r[metric], reverse=not lower_is_better)
+    return ranked + [r for r in rows if not finite(r)]
 
 
 @dataclass
@@ -42,6 +56,13 @@ class Experiment:
         return result
 
     def leaderboard(self) -> list[dict[str, Any]]:
+        """One row per run, best first on the first run's first metric.
+
+        The order follows the metric's own direction (a lower-is-better metric such as an
+        error rate or an attack success rate lists the lowest value first). A run that lacks
+        the metric, or whose value is not a finite number, is listed last, never ranked as a
+        score of 0 and never allowed to disturb the order of the others.
+        """
         if not self.runs:
             return []
         first_metric = next(iter(self.runs[0].headline.keys()), None)
@@ -51,8 +72,7 @@ class Experiment:
             row.update(r.headline)
             rows.append(row)
         if first_metric:
-            # a run without the metric sorts last, not as a score of 0
-            rows.sort(key=lambda x: (first_metric in x, x.get(first_metric, 0)), reverse=True)
+            rows = rank_rows(rows, first_metric, self.runs)
         return rows
 
     def pairwise_diff(self, run_a_index: int = 0, run_b_index: int = -1) -> RunDiff:
