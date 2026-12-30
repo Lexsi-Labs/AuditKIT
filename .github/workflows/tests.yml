@@ -38,10 +38,11 @@ jobs:
           key: hf-hub-auditkit-v1
 
       # The CPU torch wheel keeps the install small; the transformers extra is what the metric and backend tests need.
+      # torch<2.16: 2.16 no longer exposes torch.jit.script, which the DeBERTa modeling code in transformers<5.22 applies at import.
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -e ".[dev,transformers]" pytest-rerunfailures
+          python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -e ".[dev,transformers]" pytest-rerunfailures "torch<2.16"
 
       - name: Run tests
         env:
