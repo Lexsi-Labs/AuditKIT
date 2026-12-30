@@ -140,6 +140,9 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- `auditkit eval --dataset mmlu --subject NAME` loaded the `all` configuration: `--subject` was passed to the model
+  constructor instead of `MMLUScenario`. It now selects the subject, and `--subject` with any other dataset is a
+  usage error instead of being ignored (#60).
 - `auditkit eval --config FILE` ignored `format`, `adapter`, `system_prompt`, `instruction` and `template` from the
   file, because their flags had non-empty defaults (a `format: csv` run still wrote JSON; `adapter: chat` ran plain
   generation). The flags now default to unset and the documented defaults apply after the file is read. A flag still

@@ -192,12 +192,15 @@ def _run_eval(args: argparse.Namespace, yaml_prompts: list[str] | None = None) -
             print(result.summary())
         return
 
-    dataset_kwargs = {}
     yaml_prompts = yaml_prompts or cfg.get("prompts")
+    if args.subject and args.dataset != "mmlu":
+        print("auditkit eval: error: --subject only applies to --dataset mmlu", file=sys.stderr)
+        sys.exit(2)
     if args.dataset:
         dataset = args.dataset
         if args.subject:
-            dataset_kwargs["subject"] = args.subject
+            from .scenarios.mmlu import MMLUScenario
+            dataset = MMLUScenario(subject=args.subject)
     elif args.csv:
         samples = load_csv(args.csv, input_col=args.input_col, target_col=args.target_col)
         dataset = samples
@@ -228,7 +231,7 @@ def _run_eval(args: argparse.Namespace, yaml_prompts: list[str] | None = None) -
     else:
         adapter = None
 
-    eval_opts = dict(dataset_kwargs)
+    eval_opts = {}
     gpu_util = getattr(args, "gpu_memory_utilization", None)
     if gpu_util is not None:
         eval_opts["gpu_memory_utilization"] = gpu_util
