@@ -856,6 +856,18 @@ class Runner:
             all_scores.extend(self.failed_zeros(spec.metrics, failures, all_scores, names_by_metric))
         stats = self.aggregate(all_scores)
         unscored = self.unscored_counts(all_scores)
+        # An extractor that matched nothing at all is more likely a wrong pattern than a model that never
+        # answered: every score then came from the no-match fallback and the headline reads as a real 0.0.
+        # (The loglikelihood path never scores the extraction.)
+        if spec.extracted_by and not has_loglikelihood:
+            seen = [e for e in ((p.context or {}).get(spec.extracted_by) for p in predictions
+                                if isinstance(p.context, dict)) if isinstance(e, dict) and "matched" in e]
+            if seen and not any(e["matched"] for e in seen):
+                msg = (f"annotator {spec.extracted_by!r} matched none of {len(seen)} output(s); every "
+                       f"score used its no-match fallback. Check its pattern against RunResult."
+                       f"predictions[i].raw_output.")
+                logger.warning(msg)
+                errors.append({"annotator": spec.extracted_by, "error": msg})
         for name, n in Counter(e["metric"] for e in errors if "metric" in e).items():
             logger.warning("Metric %s failed on %d sample(s); they are left out of its headline "
                            "and marked incorrect (see RunResult.errors)", name, n)

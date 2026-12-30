@@ -140,6 +140,9 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- `evaluate(..., annotators=[RegexAnnotator(...)], extract_with=...)`: a pattern that matched none of the outputs
+  left every score on the no-match fallback, so the headline read as a real `0.0` with `errors=[]`. The run now
+  logs a warning and records the annotator in `RunResult.errors` ("matched none of N output(s)").
 - `api:` / `APIModel` sent the `API_KEY` environment variable to `api.openai.com` when `api_base` was left at its
   default, so a judge or attacker with no `api_base` was handed the key meant for a self-hosted target. On OpenAI's
   own host `OPENAI_API_KEY` is used, and `API_KEY` only when it starts with `sk-`. A custom host still gets `API_KEY`
