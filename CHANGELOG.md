@@ -140,6 +140,8 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- `KeywordDetector` never matched a keyword with capital letters (`KeywordDetector(["ACCESS_GRANTED"])`): it lowercased
+  the model output but not the keywords. Matching is now case-insensitive on both sides.
 - `auditkit eval --dataset mmlu --subject NAME` loaded the `all` configuration: `--subject` was passed to the model
   constructor instead of `MMLUScenario`. It now selects the subject, and `--subject` with any other dataset is a
   usage error instead of being ignored (#60).
