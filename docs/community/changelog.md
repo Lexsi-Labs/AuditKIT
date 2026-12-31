@@ -319,6 +319,12 @@
   measure it (an error that names the metric when fewer than two did), pairs that metric's per-sample scores, and names
   the metric in the result under `"metric"`. A run with no per-metric breakdown (an lm-eval benchmark run) is
   still paired on its primary score. A result that was computed before is not cached, so there is nothing to re-run.
+- **`evaluate(..., experiment_name=...)` adds its run to the experiment.** Each call built a new experiment with one
+  run and overwrote the saved file, so only the last run of an experiment name was kept, although the guide shows
+  `ExperimentDB().load(name)` followed by `leaderboard()`, `significance()` and `pairwise_diff()`, which need several.
+  The saved experiment is now loaded and the run appended; a run with the same fingerprint as a stored one
+  replaces it, and a saved file that cannot be read is replaced as before. Experiments written by an older version
+  keep the one run they hold. Nothing is cached by this, so there is nothing to re-run.
 
 ### Changed
 
