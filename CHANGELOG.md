@@ -274,6 +274,14 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
   Claude model ids instead of retired Claude 3 ones; "source-available", not "open-source"; no
   internal wording, links to a private repository or private issue numbers in public pages;
   GUIDE's table of contents, catalog heading and version line match its sections and 1.1.2.
+- **Cached results change for callables with default arguments (re-run once).** A model or scorer function that binds a
+  value through a default argument (`def f(prompts, ans=ans)`, `lambda s, o, th=th: ...`, the usual way to bind a loop
+  variable) got the same default name whatever the value: its bytecode is identical and nothing is captured in a
+  closure. Two such functions shared one run fingerprint, so the second run was served the first run's cached result
+  (a model that answers "b" scored as one that answers "a"; a scorer with `th=5` reported the `th=1` result). Default
+  and keyword-only default values that are plain scalars (or tuples of them) are now part of the name, as closure
+  values already are. A function with no default arguments keeps its name and its cache; one with defaults gets a
+  new name, so its cached run is not replayed once. Mutable defaults stay out, as mutable captured values do.
 
 ### Changed
 
