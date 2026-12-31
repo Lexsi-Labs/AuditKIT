@@ -177,9 +177,15 @@ def _record_experiment(
     result.experiment_name = experiment_name
     result.tags = tags or []
     if experiment_name:
-        exp = Experiment(name=experiment_name)
+        db = ExperimentDB()
+        try:
+            exp = db.load(experiment_name)
+        except (OSError, ValueError, KeyError):
+            exp = Experiment(name=experiment_name)  # no saved experiment yet, or one that cannot be read
+        # the run id is the run fingerprint: the same run again replaces its earlier record, a new run is added
+        exp.runs = [r for r in exp.runs if r.run_id != result.run_id]
         exp.add(result)
-        ExperimentDB().save(exp)
+        db.save(exp)
     return result
 
 

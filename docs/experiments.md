@@ -14,6 +14,9 @@ result = ak.evaluate(
 )
 ```
 
+Every call with the same `experiment_name` adds its run to that experiment. A run with the same fingerprint as one
+already stored (same model, data and settings) replaces its earlier record instead of being added twice.
+
 ## Loading Experiments
 
 ```python

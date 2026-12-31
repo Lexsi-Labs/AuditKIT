@@ -850,6 +850,7 @@ exp.pairwise_diff(0, -1)          # RunDiff between first and last run
 exp.log_mlflow(tracking_uri=...)  # optional, needs auditkit[mlflow]
 ```
 `ExperimentDB` stores JSON under `${XDG_DATA_HOME|~/.local/share}/auditkit/experiments/`.
+Each `evaluate(..., experiment_name="math")` adds its run to that experiment; a run with the same fingerprint replaces its earlier record.
 
 ---
 

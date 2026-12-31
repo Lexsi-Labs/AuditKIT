@@ -291,6 +291,12 @@
   internal address. Only local references (`#...`) are followed now, on both backends: a schema with any other `$ref`,
   `$dynamicRef` or `$recursiveRef` raises a `ValueError` (a `$ref` string inside `const`, `enum`, `default` or `examples` is data and is left alone) (when the metric is built, or when a per-sample schema is scored),
   and `jsonschema` is given a registry that retrieves nothing. The `jsonschema` extra now needs `jsonschema>=4.18` (older versions fetch remote references and cannot be given such a registry); with an older one the backend raises `ExtraNotInstalled`.
+- **`evaluate(..., experiment_name=...)` adds its run to the experiment.** Each call built a new experiment with one
+  run and overwrote the saved file, so only the last run of an experiment name was kept, although the guide shows
+  `ExperimentDB().load(name)` followed by `leaderboard()`, `significance()` and `pairwise_diff()`, which need several.
+  The saved experiment is now loaded and the run appended; a run with the same fingerprint as a stored one
+  replaces it, and a saved file that cannot be read is replaced as before. Experiments written by an older version
+  keep the one run they hold. Nothing is cached by this, so there is nothing to re-run.
 
 ### Changed
 

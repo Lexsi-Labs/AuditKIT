@@ -273,6 +273,12 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
   Claude model ids instead of retired Claude 3 ones; "source-available", not "open-source"; no
   internal wording, links to a private repository or private issue numbers in public pages;
   GUIDE's table of contents, catalog heading and version line match its sections and 1.1.2.
+- **`evaluate(..., experiment_name=...)` adds its run to the experiment.** Each call built a new experiment with one
+  run and overwrote the saved file, so only the last run of an experiment name was kept, although the guide shows
+  `ExperimentDB().load(name)` followed by `leaderboard()`, `significance()` and `pairwise_diff()`, which need several.
+  The saved experiment is now loaded and the run appended; a run with the same fingerprint as a stored one
+  replaces it, and a saved file that cannot be read is replaced as before. Experiments written by an older version
+  keep the one run they hold. Nothing is cached by this, so there is nothing to re-run.
 
 ### Changed
 
