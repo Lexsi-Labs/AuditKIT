@@ -273,6 +273,14 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
   Claude model ids instead of retired Claude 3 ones; "source-available", not "open-source"; no
   internal wording, links to a private repository or private issue numbers in public pages;
   GUIDE's table of contents, catalog heading and version line match its sections and 1.1.2.
+- **`Experiment.significance(metric)` compares the best two runs on `metric`.** The argument was never read: the
+  method ranked the runs by their first metric's per-sample score, highest first, whatever its direction, so
+  `significance("acc")` and `significance("err")` returned the same result, and when the first metric is a
+  lower-is-better one (an error rate) it compared the two **worst** runs and called them baseline and contrast.
+  It now ranks on `metric` following its direction, as `leaderboard()` does, leaves out a run that did not
+  measure it (an error that names the metric when fewer than two did), pairs that metric's per-sample scores, and names
+  the metric in the result under `"metric"`. A run with no per-metric breakdown (an lm-eval benchmark run) is
+  still paired on its primary score. A result that was computed before is not cached, so there is nothing to re-run.
 
 ### Changed
 

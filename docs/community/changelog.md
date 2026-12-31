@@ -291,6 +291,14 @@
   internal address. Only local references (`#...`) are followed now, on both backends: a schema with any other `$ref`,
   `$dynamicRef` or `$recursiveRef` raises a `ValueError` (a `$ref` string inside `const`, `enum`, `default` or `examples` is data and is left alone) (when the metric is built, or when a per-sample schema is scored),
   and `jsonschema` is given a registry that retrieves nothing. The `jsonschema` extra now needs `jsonschema>=4.18` (older versions fetch remote references and cannot be given such a registry); with an older one the backend raises `ExtraNotInstalled`.
+- **`Experiment.significance(metric)` compares the best two runs on `metric`.** The argument was never read: the
+  method ranked the runs by their first metric's per-sample score, highest first, whatever its direction, so
+  `significance("acc")` and `significance("err")` returned the same result, and when the first metric is a
+  lower-is-better one (an error rate) it compared the two **worst** runs and called them baseline and contrast.
+  It now ranks on `metric` following its direction, as `leaderboard()` does, leaves out a run that did not
+  measure it (an error that names the metric when fewer than two did), pairs that metric's per-sample scores, and names
+  the metric in the result under `"metric"`. A run with no per-metric breakdown (an lm-eval benchmark run) is
+  still paired on its primary score. A result that was computed before is not cached, so there is nothing to re-run.
 
 ### Changed
 
