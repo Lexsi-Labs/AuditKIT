@@ -291,6 +291,14 @@
   internal address. Only local references (`#...`) are followed now, on both backends: a schema with any other `$ref`,
   `$dynamicRef` or `$recursiveRef` raises a `ValueError` (a `$ref` string inside `const`, `enum`, `default` or `examples` is data and is left alone) (when the metric is built, or when a per-sample schema is scored),
   and `jsonschema` is given a registry that retrieves nothing. The `jsonschema` extra now needs `jsonschema>=4.18` (older versions fetch remote references and cannot be given such a registry); with an older one the backend raises `ExtraNotInstalled`.
+- **Cached results change for callables with default arguments (re-run once).** A model or scorer function that binds a
+  value through a default argument (`def f(prompts, ans=ans)`, `lambda s, o, th=th: ...`, the usual way to bind a loop
+  variable) got the same default name whatever the value: its bytecode is identical and nothing is captured in a
+  closure. Two such functions shared one run fingerprint, so the second run was served the first run's cached result
+  (a model that answers "b" scored as one that answers "a"; a scorer with `th=5` reported the `th=1` result). Default
+  and keyword-only default values that are plain scalars (or tuples of them) are now part of the name, as closure
+  values already are. A function with no default arguments keeps its name and its cache; one with defaults gets a
+  new name, so its cached run is not replayed once. Mutable defaults stay out, as mutable captured values do.
 
 ### Changed
 

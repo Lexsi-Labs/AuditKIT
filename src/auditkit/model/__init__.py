@@ -804,6 +804,17 @@ def _default_callable_name(fn: Callable[..., Any]) -> str:
             captured.append((name, r))
     if captured:
         parts.append(repr(captured))
+    # Default arguments are the usual way to bind a loop variable (`def f(ps, ans=ans)`,
+    # `lambda s, o, th=th: ...`): same bytecode and no closure cell, so without these two
+    # lines every binding got one name and the second run was served the first run's cache.
+    defaults = [(i, r) for i, v in enumerate(getattr(fn, "__defaults__", None) or ())
+                if (r := _stable_capture_repr(v)) is not None]
+    kwdefaults = sorted((k, r) for k, v in (getattr(fn, "__kwdefaults__", None) or {}).items()
+                        if (r := _stable_capture_repr(v)) is not None)
+    if defaults:
+        parts.append("defaults" + repr(defaults))
+    if kwdefaults:
+        parts.append("kwdefaults" + repr(kwdefaults))
     code_hash = hashlib.sha256("".join(parts).encode()).hexdigest()[:8]
     return f"callable:{qualname}:{code_hash}"
 
