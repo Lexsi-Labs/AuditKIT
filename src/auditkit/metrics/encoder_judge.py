@@ -273,8 +273,8 @@ class EncoderJudge(Metric):
         fields = {
             "input": getattr(sample, "input_text", None) or str(sample.input),
             "output": output,
-            "expected": sample.target or "",
-            "target": sample.target or "",
+            "expected": sample.target_text,
+            "target": sample.target_text,
             "context": "\n".join(sample.retrieval_context or []),
         }
         for k, v in (sample.metadata or {}).items():

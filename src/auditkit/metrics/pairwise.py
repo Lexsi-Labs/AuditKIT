@@ -66,7 +66,7 @@ class WinRate(Metric):
         if not candidates:
             return _not_measured(self.name, self.kind, "no candidates to compare against")
 
-        target = sample.target or ""
+        target = sample.target_text
         wins = 0
         for candidate in candidates:
             output_score = self._compare(output, target)
@@ -118,7 +118,7 @@ class EloScore(Metric):
                 ratings[l] += self._k * (0.0 - (1.0 - expected_w))
             rating = sum(ratings.values()) / len(ratings) if ratings else self._initial_rating
         else:
-            target = sample.target or ""
+            target = sample.target_text
             overlap = _token_overlap(output, target)
             rating = self._initial_rating + self._k * (overlap - 0.5)
 

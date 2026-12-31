@@ -14,6 +14,9 @@ result = ak.evaluate(
 )
 ```
 
+Every call with the same `experiment_name` adds its run to that experiment. A run with the same fingerprint as one
+already stored (same model, data and settings) replaces its earlier record instead of being added twice.
+
 ## Loading Experiments
 
 ```python
@@ -47,7 +50,7 @@ exp.significance("exact_match")
 ```
 
 `ci` is a percentile bootstrap interval on `delta` (best run minus runner-up);
-`exp.significance("exact_match", confidence=0.9)` changes its level.
+`exp.significance("exact_match", confidence=0.9)` changes its level. The two runs compared are the best two on that metric, following its direction (the lowest two values for a lower-is-better metric), and the result names it under `"metric"`.
 
 Compares the best two runs in the experiment (ranked by the mean of
 `exact_match`). It aligns per-sample scores by `sample_id` and runs a paired

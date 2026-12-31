@@ -26,6 +26,7 @@ from typing import Any, Callable, Optional, Sequence
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 from ..errors import AuditKitError, CapabilityError, ExtraNotInstalled
+from ..provenance import PROVENANCE_FILE
 from ..runspec import RunConfig
 from ..types import Capability
 
@@ -695,7 +696,8 @@ def weights_identity(model_name: Any, load_kwargs: dict[str, Any]) -> dict[str, 
     kwargs ...) and, when *model_name* is a local folder or file, a cheap signature of what is on
     disk, so retraining into the same folder is not mistaken for the old model. The signature is
     each top-level file's name, size and modification time (weights, ``config.json``, tokenizer,
-    ``generation_config.json``): copying the folder with ``cp`` re-keys it (a spare miss), the same
+    ``generation_config.json``; not ``lexsi_provenance.json``, which records where the model came
+    from and does not change its outputs): copying the folder with ``cp`` re-keys it (a spare miss), the same
     folder run again does not. Keys appear only when set, so a hub model with default settings
     keeps its fingerprint. Not covered: a hub id's moving ``main`` (pin ``revision=``) and the
     base model a PEFT adapter folder points to.
@@ -706,7 +708,8 @@ def weights_identity(model_name: Any, load_kwargs: dict[str, Any]) -> dict[str, 
     try:
         path = os.fspath(model_name)
         if os.path.isdir(path):
-            files = [e for e in os.scandir(path) if e.is_file() and not e.name.startswith(".")]
+            files = [e for e in os.scandir(path)
+                     if e.is_file() and not e.name.startswith(".") and e.name != PROVENANCE_FILE]
             out["checkpoint"] = sorted([e.name, e.stat().st_size, e.stat().st_mtime_ns] for e in files)
         elif os.path.isfile(path):
             st = os.stat(path)
@@ -804,6 +807,17 @@ def _default_callable_name(fn: Callable[..., Any]) -> str:
             captured.append((name, r))
     if captured:
         parts.append(repr(captured))
+    # Default arguments are the usual way to bind a loop variable (`def f(ps, ans=ans)`,
+    # `lambda s, o, th=th: ...`): same bytecode and no closure cell, so without these two
+    # lines every binding got one name and the second run was served the first run's cache.
+    defaults = [(i, r) for i, v in enumerate(getattr(fn, "__defaults__", None) or ())
+                if (r := _stable_capture_repr(v)) is not None]
+    kwdefaults = sorted((k, r) for k, v in (getattr(fn, "__kwdefaults__", None) or {}).items()
+                        if (r := _stable_capture_repr(v)) is not None)
+    if defaults:
+        parts.append("defaults" + repr(defaults))
+    if kwdefaults:
+        parts.append("kwdefaults" + repr(kwdefaults))
     code_hash = hashlib.sha256("".join(parts).encode()).hexdigest()[:8]
     return f"callable:{qualname}:{code_hash}"
 

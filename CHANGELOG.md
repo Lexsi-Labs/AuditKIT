@@ -140,6 +140,7 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- `hf:` and `vllm:` runs of a local model folder no longer include `lexsi_provenance.json` in the run fingerprint. The fingerprint signs each top-level file's name, size and modification time, so adding, rewriting or removing the provenance record (which says where the model came from and does not change its outputs) re-keyed the run and missed the cache. Retrained weights still re-key it. Cached results from before this change were keyed with the record included, so a folder that has one is run once more.
 - `hf:` models shared by several threads (a suite running cases in parallel) each loaded the pipeline on the first call.
   Concurrent `from_pretrained` calls also race on transformers' global initialisation state. Loading now happens one
   at a time per process, and a thread that waited reuses the pipeline the first one built.
@@ -273,6 +274,39 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
   Claude model ids instead of retired Claude 3 ones; "source-available", not "open-source"; no
   internal wording, links to a private repository or private issue numbers in public pages;
   GUIDE's table of contents, catalog heading and version line match its sections and 1.1.2.
+- **Cached results change for callables with default arguments (re-run once).** A model or scorer function that binds a
+  value through a default argument (`def f(prompts, ans=ans)`, `lambda s, o, th=th: ...`, the usual way to bind a loop
+  variable) got the same default name whatever the value: its bytecode is identical and nothing is captured in a
+  closure. Two such functions shared one run fingerprint, so the second run was served the first run's cached result
+  (a model that answers "b" scored as one that answers "a"; a scorer with `th=5` reported the `th=1` result). Default
+  and keyword-only default values that are plain scalars (or tuples of them) are now part of the name, as closure
+  values already are. A function with no default arguments keeps its name and its cache; one with defaults gets a
+  new name, so its cached run is not replayed once. Mutable defaults stay out, as mutable captured values do.
+- **An integer reference answer is text, and `0` is an answer.** `Sample.target` may be an integer (a choice index, or
+  `"target": 4` in a JSONL row), but `exact_match` and `quasi_exact_match` called `.strip()` on it, so every sample failed
+  and the headline came out empty (`failed_count` equal to the number of samples). The same `target or ""` read a
+  target of `0` as "no target": an empty reply scored 1.0 against it, and a few-shot example or `{target}` template
+  showed nothing. `Sample.target_text` (`""` for none, `str(target)` otherwise) is now used wherever a metric,
+  adapter, annotator or judge prompt reads the target as text, so BLEU, ROUGE, code, RAG, embedding, pairwise and
+  hallucination metrics also stop failing on an integer target. The `mmlu` and `truthfulqa` scenarios, whose target is
+  the index of the right choice, now default to `acc` instead of `exact_match`, which compared a letter with a digit
+  (their default run used to fail every sample). **Cached results:** the cache key does not include the metric code, so
+  a cached run scored with a target of `0` or with an integer target replays its old result: pass `cache=False` once, or
+  clear the cache, to score it again.
+- **`Experiment.significance(metric)` compares the best two runs on `metric`.** The argument was never read: the
+  method ranked the runs by their first metric's per-sample score, highest first, whatever its direction, so
+  `significance("acc")` and `significance("err")` returned the same result, and when the first metric is a
+  lower-is-better one (an error rate) it compared the two **worst** runs and called them baseline and contrast.
+  It now ranks on `metric` following its direction, as `leaderboard()` does, leaves out a run that did not
+  measure it (an error that names the metric when fewer than two did), pairs that metric's per-sample scores, and names
+  the metric in the result under `"metric"`. A run with no per-metric breakdown (an lm-eval benchmark run) is
+  still paired on its primary score. A result that was computed before is not cached, so there is nothing to re-run.
+- **`evaluate(..., experiment_name=...)` adds its run to the experiment.** Each call built a new experiment with one
+  run and overwrote the saved file, so only the last run of an experiment name was kept, although the guide shows
+  `ExperimentDB().load(name)` followed by `leaderboard()`, `significance()` and `pairwise_diff()`, which need several.
+  The saved experiment is now loaded and the run appended; a run with the same fingerprint as a stored one
+  replaces it, and a saved file that cannot be read is replaced as before. Experiments written by an older version
+  keep the one run they hold. Nothing is cached by this, so there is nothing to re-run.
 
 ### Changed
 

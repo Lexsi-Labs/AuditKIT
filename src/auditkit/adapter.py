@@ -195,7 +195,7 @@ class FewShotAdapter(Adapter):
             )
         prefix = ""
         for fs in pool[:n]:
-            prefix += f"{fs.input}\n{fs.target or ''}{self.separator}"
+            prefix += f"{fs.input}\n{fs.target_text}{self.separator}"
         return [Request(prompt=f"{prefix}{sample.input}", request_type="generate", params=params)]
 
 
@@ -260,7 +260,7 @@ class TemplateAdapter(Adapter):
     def adapt(self, sample: Sample, config: RunConfig) -> list[Request]:
         params = _gen_params(config)
         ctx = "\n".join(sample.retrieval_context or [])
-        prompt = self.template.format(input=sample.input, target=sample.target or "", context=ctx)
+        prompt = self.template.format(input=sample.input, target=sample.target_text, context=ctx)
         return [Request(prompt=prompt, request_type="generate", params=params)]
 
 

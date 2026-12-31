@@ -40,7 +40,7 @@ class Bleu(Metric):
         return math.exp(1.0 - ref_len / hyp_len)
 
     def score(self, sample: Sample, output: str, context: Any = None) -> Score:
-        ref = (sample.target or "").split()
+        ref = sample.target_text.split()
         hyp = output.split()
         if not ref or not hyp:
             return Score(name=self.name, value=0.0, kind=self.kind)
@@ -105,7 +105,7 @@ class RogueL(Metric):
         return dp[m][n]
 
     def score(self, sample: Sample, output: str, context: Any = None) -> Score:
-        ref = (sample.target or "").split()
+        ref = sample.target_text.split()
         hyp = output.split()
         if not ref and not hyp:
             return Score(name=self.name, value=1.0, kind=self.kind)
@@ -138,7 +138,7 @@ class ChrF(Metric):
         return {"name": self.name, "n": self._n, "beta": self._beta}
 
     def score(self, sample: Sample, output: str, context: Any = None) -> Score:
-        ref = sample.target or ""
+        ref = sample.target_text
         hyp = output
         if not ref or not hyp:
             return Score(name=self.name, value=0.0, kind=self.kind)
@@ -213,7 +213,7 @@ class WordErrorRate(Metric):
         return prev[n]
 
     def score(self, sample: Sample, output: str, context: Any = None) -> Score:
-        ref = (sample.target or "").split()
+        ref = sample.target_text.split()
         hyp = output.split()
         if not ref and not hyp:
             return Score(name=self.name, value=1.0, kind=self.kind)
@@ -304,7 +304,7 @@ class BertScore(Metric):
             from bert_score import score as bert_scorer
         except ImportError:
             raise ExtraNotInstalled("bert-score", "pip install bert-score") from None
-        ref = [sample.target or ""]
+        ref = [sample.target_text]
         hyp = [output]
         # bert_score's own package __init__ does `from .score import score`,
         # which shadows the `bert_score.score` attribute with that function --

@@ -25,7 +25,7 @@ class Equals(Metric):
 
     def score(self, sample: Sample, output: str, context: Any = None) -> Score:
         a = output.strip()
-        b = (sample.target or "").strip()
+        b = sample.target_text.strip()
         if self._ignore_case:
             hit = a.lower() == b.lower()
         else:
@@ -118,7 +118,7 @@ class Levenshtein(Metric):
         self.required_fields = frozenset({"target"})
 
     def score(self, sample: Sample, output: str, context: Any = None) -> Score:
-        ref = sample.target or ""
+        ref = sample.target_text
         if not output and not ref:
             return Score(name=self.name, value=0.0, kind=self.kind)
         distance = self._edit_distance(output, ref)
@@ -238,7 +238,7 @@ class F1Score(Metric):
     def score(self, sample: Sample, output: str, context: Any = None) -> Score:
         split = self._tokens if self.normalize else str.split
         output_tokens = split(output)
-        target_tokens = split(sample.target or "")
+        target_tokens = split(sample.target_text)
         if not output_tokens and not target_tokens:
             return Score(name=self.name, value=1.0, kind=self.kind)
         overlap = sum((Counter(output_tokens) & Counter(target_tokens)).values())

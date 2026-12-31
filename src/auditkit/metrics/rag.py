@@ -91,7 +91,7 @@ class ContextCoverage(Metric):
     required_fields = frozenset({"target"})
 
     def score(self, sample: Sample, output: str, context: Any = None) -> Union[Score, list[Score]]:
-        target_tokens = set(_tokens(sample.target or ""))
+        target_tokens = set(_tokens(sample.target_text))
         if not target_tokens:
             return Score(name=self.name, value=0.0, kind=self.kind)
         contexts = retrieved_contexts(sample, context)
@@ -143,7 +143,7 @@ class AnswerOverlap(Metric):
 
     def score(self, sample: Sample, output: str, context: Any = None) -> Score:
         output_tokens = set(_tokens(output))
-        target_tokens = set(_tokens(sample.target or ""))
+        target_tokens = set(_tokens(sample.target_text))
         if not target_tokens:
             return Score(name=self.name, value=0.0, kind=self.kind)
         intersection = output_tokens & target_tokens
