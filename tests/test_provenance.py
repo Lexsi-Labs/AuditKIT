@@ -39,6 +39,21 @@ def test_reader_tolerates_missing_and_bad_files(tmp_path):
     assert read_provenance(tmp_path) == read_provenance(tmp_path / PROVENANCE_FILE) == DATA_PROV
 
 
+def test_weights_identity_ignores_the_provenance_file(tmp_path):
+    from auditkit.model import weights_identity
+
+    (tmp_path / "model.safetensors").write_bytes(b"x")
+    bare = weights_identity(str(tmp_path), {})
+    (tmp_path / PROVENANCE_FILE).write_text(json.dumps(MODEL_PROV))
+    assert weights_identity(str(tmp_path), {}) == bare       # adding the record keeps the key
+    (tmp_path / PROVENANCE_FILE).write_text(json.dumps(DATA_PROV))
+    assert weights_identity(str(tmp_path), {}) == bare       # so does rewriting it
+    (tmp_path / PROVENANCE_FILE).unlink()
+    assert weights_identity(str(tmp_path), {}) == bare       # and removing it
+    (tmp_path / "model.safetensors").write_bytes(b"xy")
+    assert weights_identity(str(tmp_path), {}) != bare       # retrained weights still re-key
+
+
 def test_hf_model_and_dataset_provenance_round_trip(tmp_path, monkeypatch):
     pytest.importorskip("torch")
     pytest.importorskip("transformers")

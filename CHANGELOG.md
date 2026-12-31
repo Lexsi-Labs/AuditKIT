@@ -140,6 +140,7 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- `hf:` and `vllm:` runs of a local model folder no longer include `lexsi_provenance.json` in the run fingerprint. The fingerprint signs each top-level file's name, size and modification time, so adding, rewriting or removing the provenance record (which says where the model came from and does not change its outputs) re-keyed the run and missed the cache. Retrained weights still re-key it. Cached results from before this change were keyed with the record included, so a folder that has one is run once more.
 - `hf:` models shared by several threads (a suite running cases in parallel) each loaded the pipeline on the first call.
   Concurrent `from_pretrained` calls also race on transformers' global initialisation state. Loading now happens one
   at a time per process, and a thread that waited reuses the pipeline the first one built.
