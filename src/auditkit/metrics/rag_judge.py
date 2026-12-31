@@ -540,7 +540,7 @@ class ContextRecall(_VerdictJudge):
 
     def score(self, sample: Sample, output: str, context: Any = None) -> list[Score]:
         contexts = retrieved_contexts(sample, context)
-        sentences = [s.strip() for s in _SENTENCE_RE.split(str(sample.target or "").strip()) if s.strip()]
+        sentences = [s.strip() for s in _SENTENCE_RE.split(sample.target_text.strip()) if s.strip()]
         if not contexts or not sentences:
             return []
         reply = self._ask(_RECALL_PROMPT.replace("{contexts}", self._contexts_block(contexts))

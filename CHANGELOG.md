@@ -282,6 +282,17 @@ All notable changes to AuditKIT. The format follows [Keep a Changelog](https://k
   and keyword-only default values that are plain scalars (or tuples of them) are now part of the name, as closure
   values already are. A function with no default arguments keeps its name and its cache; one with defaults gets a
   new name, so its cached run is not replayed once. Mutable defaults stay out, as mutable captured values do.
+- **An integer reference answer is text, and `0` is an answer.** `Sample.target` may be an integer (a choice index, or
+  `"target": 4` in a JSONL row), but `exact_match` and `quasi_exact_match` called `.strip()` on it, so every sample failed
+  and the headline came out empty (`failed_count` equal to the number of samples). The same `target or ""` read a
+  target of `0` as "no target": an empty reply scored 1.0 against it, and a few-shot example or `{target}` template
+  showed nothing. `Sample.target_text` (`""` for none, `str(target)` otherwise) is now used wherever a metric,
+  adapter, annotator or judge prompt reads the target as text, so BLEU, ROUGE, code, RAG, embedding, pairwise and
+  hallucination metrics also stop failing on an integer target. The `mmlu` and `truthfulqa` scenarios, whose target is
+  the index of the right choice, now default to `acc` instead of `exact_match`, which compared a letter with a digit
+  (their default run used to fail every sample). **Cached results:** the cache key does not include the metric code, so
+  a cached run scored with a target of `0` or with an integer target replays its old result: pass `cache=False` once, or
+  clear the cache, to score it again.
 
 ### Changed
 

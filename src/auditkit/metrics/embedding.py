@@ -85,7 +85,7 @@ class CosineSimilarity(Metric):
     def score(self, sample: Sample, output: str, context: Any = None) -> Score:
         self._ensure_model()
         emb_out = self._embed(output)
-        emb_tgt = self._embed(sample.target or "")
+        emb_tgt = self._embed(sample.target_text)
         similarity = float(self._torch.dot(emb_out, emb_tgt).item())
         return Score(name=self.name, value=similarity, kind=self.kind)
 
@@ -103,7 +103,7 @@ class TokenOverlap(Metric):
 
     def score(self, sample: Sample, output: str, context: Any = None) -> Score:
         tokens_out = set(output.split())
-        tokens_tgt = set((sample.target or "").split())
+        tokens_tgt = set(sample.target_text.split())
         if not tokens_out and not tokens_tgt:
             return Score(name=self.name, value=1.0, kind=self.kind)   # identical: both empty
         intersection = tokens_out & tokens_tgt
@@ -121,7 +121,7 @@ class BM25Similarity(Metric):
 
     def score(self, sample: Sample, output: str, context: Any = None) -> Score:
         tokens_out = output.split()
-        tokens_tgt = (sample.target or "").split()
+        tokens_tgt = sample.target_text.split()
         freq_out: dict[str, int] = {}
         for t in tokens_out:
             freq_out[t] = freq_out.get(t, 0) + 1

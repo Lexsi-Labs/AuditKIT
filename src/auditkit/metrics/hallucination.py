@@ -33,7 +33,7 @@ class FactualConsistency(Metric):
             raise ExtraNotInstalled("transformers", "pip install auditkit[transformers]")
         if self._pipe is None:
             self._pipe = pipeline("text-classification", model=self._model_name)
-        premise = sample.target or ""
+        premise = sample.target_text
         result = self._pipe(f"{premise} [SEP] {output}")
         label = result[0]["label"].upper()
         if "ENTAIL" in label:
