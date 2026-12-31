@@ -291,6 +291,17 @@
   internal address. Only local references (`#...`) are followed now, on both backends: a schema with any other `$ref`,
   `$dynamicRef` or `$recursiveRef` raises a `ValueError` (a `$ref` string inside `const`, `enum`, `default` or `examples` is data and is left alone) (when the metric is built, or when a per-sample schema is scored),
   and `jsonschema` is given a registry that retrieves nothing. The `jsonschema` extra now needs `jsonschema>=4.18` (older versions fetch remote references and cannot be given such a registry); with an older one the backend raises `ExtraNotInstalled`.
+- **An integer reference answer is text, and `0` is an answer.** `Sample.target` may be an integer (a choice index, or
+  `"target": 4` in a JSONL row), but `exact_match` and `quasi_exact_match` called `.strip()` on it, so every sample failed
+  and the headline came out empty (`failed_count` equal to the number of samples). The same `target or ""` read a
+  target of `0` as "no target": an empty reply scored 1.0 against it, and a few-shot example or `{target}` template
+  showed nothing. `Sample.target_text` (`""` for none, `str(target)` otherwise) is now used wherever a metric,
+  adapter, annotator or judge prompt reads the target as text, so BLEU, ROUGE, code, RAG, embedding, pairwise and
+  hallucination metrics also stop failing on an integer target. The `mmlu` and `truthfulqa` scenarios, whose target is
+  the index of the right choice, now default to `acc` instead of `exact_match`, which compared a letter with a digit
+  (their default run used to fail every sample). **Cached results:** the cache key does not include the metric code, so
+  a cached run scored with a target of `0` or with an integer target replays its old result: pass `cache=False` once, or
+  clear the cache, to score it again.
 
 ### Changed
 

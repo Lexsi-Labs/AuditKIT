@@ -11,6 +11,8 @@ from auditkit.registry import SCENARIOS
 @SCENARIOS.register("mmlu")
 class MMLUScenario(Scenario):
     name = "mmlu"
+    # The target is the index of the right choice, not text: exact match would compare a letter with a digit.
+    default_scorers = ["acc"]
 
     def __init__(self, subject: str = "all", split: str = "test"):
         self.subject = subject

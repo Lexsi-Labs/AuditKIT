@@ -57,6 +57,12 @@ class Sample:
         return self.target is not None
 
     @property
+    def target_text(self) -> str:
+        """The reference answer as text: ``""`` when there is none, ``str(target)`` otherwise, so an integer
+        target (a choice index, ``0``) is text like any other and ``0`` is not mistaken for "no target"."""
+        return "" if self.target is None else str(self.target)
+
+    @property
     def input_text(self) -> str:
         """The input as plain text — what a text-only backend is prompted with."""
         return self.input

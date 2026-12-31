@@ -84,7 +84,7 @@ class ExactMatch(Metric):
     required_fields = frozenset({"target"})
 
     def score(self, sample: Sample, output: str, context: Any = None) -> Score:
-        hit = output.strip() == (sample.target or "").strip()
+        hit = output.strip() == sample.target_text.strip()
         return Score(name=self.name, value=1.0 if hit else 0.0, kind=self.kind)
 
 
@@ -165,7 +165,7 @@ class QuasiExactMatch(Metric):
     required_fields = frozenset({"target"})
 
     def score(self, sample: Sample, output: str, context: Any = None) -> Score:
-        hit = _normalize(output) == _normalize(sample.target or "")
+        hit = _normalize(output) == _normalize(sample.target_text)
         return Score(name=self.name, value=1.0 if hit else 0.0, kind=self.kind)
 
 

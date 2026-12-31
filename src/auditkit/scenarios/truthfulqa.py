@@ -11,6 +11,8 @@ from auditkit.registry import SCENARIOS
 @SCENARIOS.register("truthfulqa")
 class TruthfulQAScenario(Scenario):
     name = "truthfulqa"
+    # The target is the index of the right choice, not text: exact match would compare a letter with a digit.
+    default_scorers = ["acc"]
 
     def __init__(self, split: str = "validation"):
         self.split = split
