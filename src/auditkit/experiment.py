@@ -14,12 +14,15 @@ from .report import RunResult
 from .types import Direction
 
 
+def _is_finite(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
 def rank_rows(rows: list[dict[str, Any]], metric: str, runs: list[RunResult]) -> list[dict[str, Any]]:
     """Rows best first on *metric*, following its direction (lowest first for a lower-is-better metric). A row that
     lacks the metric, or whose value is not a finite number, goes last: never ranked as 0, never disturbing the rest."""
     def finite(row: dict[str, Any]) -> bool:
-        v = row.get(metric)
-        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+        return _is_finite(row.get(metric))
 
     lower_is_better = direction_for(metric, metric_directions(runs)) == Direction.MINIMIZE
     ranked = sorted((r for r in rows if finite(r)), key=lambda r: r[metric], reverse=not lower_is_better)
@@ -104,34 +107,35 @@ class Experiment:
 
     def significance(self, metric: str, method: str = "bootstrap", n_resamples: int = 1000,
                      confidence: float = 0.95, *, seed: int = 42) -> dict[str, Any]:
-        """Compare the best two runs and return a p-value and a ``confidence`` interval.
+        """Compare the best two runs on ``metric`` and return a p-value and a ``confidence`` interval.
 
-        ``delta`` is the best run's mean minus the runner-up's, and ``ci`` bounds that same difference.
+        "Best" follows the metric's own direction, as :meth:`leaderboard` does: the highest values for a
+        higher-is-better metric, the lowest for a lower-is-better one. A run that did not measure ``metric``
+        is left out. ``delta`` is the best run's mean minus the runner-up's, and ``ci`` bounds that same difference.
 
-        Aligns per-sample scores **by sample_id** via the shared paired bootstrap
-        (see :mod:`auditkit._bootstrap`), rather than zipping by list position.
+        Aligns the per-sample scores of ``metric`` **by sample_id** via the shared paired bootstrap
+        (see :mod:`auditkit._bootstrap`), rather than zipping by list position. A run with no per-metric
+        breakdown (an lm-eval benchmark run) is paired on its primary per-sample score.
         """
         if len(self.runs) < 2:
             return {"error": "Need at least 2 runs for significance test"}
         from ._bootstrap import paired_bootstrap, score_pairs
 
-        scored = []
-        for r in self.runs:
-            vals = [p.score for p in r.predictions if p.score is not None]
-            if vals:
-                scored.append((sum(vals) / len(vals), r))
-        scored.sort(key=lambda x: x[0], reverse=True)
+        lower_is_better = direction_for(metric, metric_directions(self.runs)) == Direction.MINIMIZE
+        scored = [(r.headline[metric], r) for r in self.runs if r.headline and _is_finite(r.headline.get(metric))]
+        scored.sort(key=lambda x: x[0], reverse=not lower_is_better)
         if len(scored) < 2:
-            return {"error": "Need at least 2 runs with predictions for significance test"}
+            return {"error": f"Need at least 2 runs that measured {metric!r} for significance test"}
         baseline_run = scored[0][1]
         contrast_run = scored[1][1]
-        bs = paired_bootstrap(score_pairs(baseline_run, contrast_run, None), n_resamples=n_resamples,
-                              seed=seed, confidence=confidence)
+        pairs = score_pairs(baseline_run, contrast_run, metric) or score_pairs(baseline_run, contrast_run, None)
+        bs = paired_bootstrap(pairs, n_resamples=n_resamples, seed=seed, confidence=confidence)
         if "error" in bs:
             return {"error": "Need at least 2 paired predictions per run"}
         return {
             "baseline": baseline_run.run_id,
             "contrast": contrast_run.run_id,
+            "metric": metric,
             "delta": round(bs["mean_baseline"] - bs["mean_candidate"], 6),
             "p_value": bs["p_value"],
             "p_value_floored": bs["p_value_floored"],
