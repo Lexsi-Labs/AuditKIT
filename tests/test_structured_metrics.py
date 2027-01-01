@@ -395,3 +395,35 @@ class TestRemoteReferencesAreNotFollowed:
         schema = {"type": "object", "properties": {name: {"$ref": "https://example.invalid/x"}}}
         with pytest.raises(ValueError, match="only local references"):
             JsonSchemaValid(schema, backend=backend)
+
+
+class TestNonFiniteJson:
+    @pytest.mark.parametrize("text", [
+        '{"price": NaN}',
+        '{"price": Infinity}',
+        '{"price": -Infinity}',
+    ])
+    @pytest.mark.parametrize("backend", ["minimal", "jsonschema"])
+    def test_json_schema_valid_rejects_nonfinite_constants(self, text, backend):
+        if backend == "jsonschema":
+            pytest.importorskip("jsonschema")
+        schema = {"type": "object", "properties": {"price": {"type": "number", "minimum": 0, "maximum": 100}}}
+        sc = JsonSchemaValid(schema, backend=backend).score(Sample(input="q"), text)
+        assert sc.value == 0.0
+        assert "not valid JSON" in (sc.reason or "")
+
+    @pytest.mark.parametrize("text", [
+        '{"price": NaN}',
+        '{"price": Infinity}',
+        '{"price": -Infinity}',
+    ])
+    def test_field_f1_rejects_nonfinite_constants(self, text):
+        scores = FieldF1().score(Sample(input="q", target={"price": 10}), text)
+        assert all(s.value == 0.0 for s in scores)
+        assert "not valid JSON" in (scores[0].reason or "")
+
+    def test_multiple_of_does_not_crash_on_overflowed_float(self):
+        schema = {"type": "object", "properties": {"price": {"type": "number", "multipleOf": 1}}}
+        sc = JsonSchemaValid(schema, backend="minimal").score(Sample(input="q"), '{"price": 1e999}')
+        assert sc.value == 0.0
+        assert "not a multiple of 1" in (sc.reason or "")
