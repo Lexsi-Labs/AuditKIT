@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence, Union
 
 from auditkit.metric import Metric
+from auditkit.metrics.code import _refuse_constant
 from auditkit.registry import METRICS
 from auditkit.sample import Sample
 from auditkit.score import Score
@@ -37,7 +38,7 @@ def _parse_json(output: str, strip_fences: bool) -> tuple[Any, Optional[str]]:
         if m:
             text = m.group(1).strip()
     try:
-        return json.loads(text), None
+        return json.loads(text, parse_constant=_refuse_constant), None
     except (json.JSONDecodeError, ValueError) as e:
         return None, f"output is not valid JSON: {e}"
 
@@ -275,7 +276,8 @@ def _errors(inst: Any, schema: Any, root: dict, path: str, first: bool = True) -
                 checks.append((bad_if(inst, schema[kw]), f"{inst!r} is {text} the {kw} {schema[kw]!r}"))
         if "multipleOf" in schema:
             q = inst / schema["multipleOf"]
-            checks.append((not math.isclose(q, round(q), abs_tol=1e-9), f"{inst!r} is not a multiple of {schema['multipleOf']!r}"))
+            checks.append((not math.isfinite(q) or not math.isclose(q, round(q), abs_tol=1e-9),
+                           f"{inst!r} is not a multiple of {schema['multipleOf']!r}"))
     for msg in [c[1] for c in checks if c[0]]:
         if bad(msg):
             return out
